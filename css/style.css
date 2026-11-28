@@ -430,6 +430,15 @@
         .btn {
             font-family: 'Cormorant Unicase', 'Grenze Gotisch', 'Georgia', serif;
         }
+        #selected-info {
+            /* стабильная высота строки: при постройке/апгрейде текст и кнопки
+               меняются, бар не должен «дышать» — иначе RO дёргает resize и
+               поле пересчитывает отступы (дрожь интерфейса при апгрейде) */
+            min-height: 28px;
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+        }
         #selected-info .btn {
             padding: 4px 10px;
             font-size: 12px;
