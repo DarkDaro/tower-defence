@@ -236,12 +236,15 @@ def main():
             if g3("document.getElementById('game-canvas').parentElement.classList.contains('panzoom')"):
                 failures.append("C: panzoom включился на десктопе")
             cw3 = g3("document.getElementById('game-canvas').getBoundingClientRect().width")
-            # contain между панелями: min((1440-24)/1792, (900-topH-botH-50)/1008);
-            # ожидание считаем из фактических высот панелей, а не магического числа
+            # contain между панелями с резервом под мультиборд:
+            # min((1440-24-mbW)/1792, (900-topH-botH-50)/1008); ожидание — из
+            # фактических высот панелей, а не магического числа
             exp3 = g3("""(() => {
                 const th = document.getElementById('top-bar').offsetHeight,
                       bh = document.getElementById('bottom-bar').offsetHeight,
-                      avail = Math.min(1440 - 24, 900 - th - bh - 50);
+                      mb = document.getElementById('multiboard'),
+                      mbW = (getComputedStyle(mb).position === 'fixed' ? mb.offsetWidth + 12 : 0),
+                      avail = Math.min(1440 - 24 - mbW, 900 - th - bh - 50);
                 return avail / 1008 * 1792;
             })()""")
             if abs(cw3 - exp3) > 3:

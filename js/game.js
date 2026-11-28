@@ -117,6 +117,18 @@
                     document.documentElement.style.setProperty('--chrome-top', `${Math.max(10, off)}px`);
                 }
             }
+            // резерв ширины под мультиборд: доска fixed у правого края окна — канва
+            // должна кончаться ДО неё, иначе правая дорожка с вратами под доской.
+            // Признак десктопного позиционирования — position:fixed (портрет-поток
+            // переопределяет в static, там доска в потоке и резерва не нужно).
+            const mbEl = document.getElementById('multiboard');
+            const mbW = (mbEl && getComputedStyle(mbEl).position === 'fixed') ? mbEl.offsetWidth + 12 : 0;
+            const wrap = document.getElementById('game-wrapper');
+            if (mbW) {
+                wrap.style.marginLeft = '10px'; wrap.style.marginRight = 'auto'; // поле прижато влево, доска — в правом резерве
+            } else {
+                wrap.style.marginLeft = ''; wrap.style.marginRight = ''; // центрирование как раньше
+            }
             if (!panZoom) {
                 canvasBox.style.width = ''; canvasBox.style.height = ''; // режимы меняются: портретные размеры клипа не должны жить на десктопе
                 // десктоп: поле целиком МЕЖДУ панелями — ни один путь не прячется.
@@ -127,7 +139,7 @@
                 // 16 — padding+рамка обёртки, 6 — рамка контейнера поля. Пол 0.12 — страховка.
                 const topEl = document.getElementById('top-bar'), botEl = document.getElementById('bottom-bar');
                 const topH = topEl ? topEl.offsetHeight : 0, botH = botEl ? botEl.offsetHeight : 0;
-                const availW = window.innerWidth - CFG.view.windowMargin;
+                const availW = window.innerWidth - CFG.view.windowMargin - mbW;
                 // вырожденный кейс: на низком окне с широким текстом панели (узкий
                 // десктоп 1280x600 — бар в шесть рядов) поле между панелями не
                 // помещается даже на полу minScale — тогда панели поверх поля,
@@ -531,24 +543,6 @@
         const TOWER_FILES = { archer:'archer', cannon:'cannon', ice:'ice', magic:'magic', poison:'poison', lightning:'lightning', buffer:'drum', siege:'siege' };
         for (const k in TOWER_FILES) { const im = new Image(); im.src = 'assets/sprites/towers/' + TOWER_FILES[k] + '.png'; pngTowers[k] = im; }
         const pngOk = im => im.complete && im.naturalWidth > 0;
-        // Белая вспышка попадания: силуэт спрайта, перекрашенный в белый (кэш на изображение);
-        // рисуется поверх обычного спрайта с угасающей прозрачностью — дешёво и без фильтров канвы
-        const flashCache = new WeakMap();
-        function flashSprite(im) {
-            if (!im || !im.width) return null;
-            let c = flashCache.get(im);
-            if (!c) {
-                c = document.createElement('canvas');
-                c.width = im.width; c.height = im.height;
-                const g = c.getContext('2d');
-                g.drawImage(im, 0, 0);
-                g.globalCompositeOperation = 'source-in';
-                g.fillStyle = '#fff';
-                g.fillRect(0, 0, c.width, c.height);
-                flashCache.set(im, c);
-            }
-            return c;
-        }
         function paintTowerSprite(g, s, key, d) {
             const cx = s/2, baseY = s*0.68;
             // тень
@@ -738,7 +732,6 @@
             }
             update(dt) {
                 if (!this.alive) return;
-                if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt); // вспышка попадания гаснет быстро
                 if (this.regen && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * this.regen * dt);
                 if (this.invisible) { this.invisibleTimer -= dt; if (this.invisibleTimer <= 0) this.invisible = false; }
                 if (this.invisibleCD > 0) this.invisibleCD -= dt;
@@ -806,7 +799,6 @@
                 if (this.curseTimer > 0 && this.curseAmp > 0) dmg *= (1 + this.curseAmp); // проклятие — от ВСЕХ источников, включая яд
                 if (dmg < AB.minDamage) dmg = AB.minDamage;
                 this.hp -= dmg;
-                if (!fromDot && !this.invisible) this.hitFlash = 0.12; // белая вспышка попадания: урон читается глазом (доты не мигают — тикают 4 раза в секунду)
                 if (this.hp <= 0) {
                     this.alive = false;
                     gold += this.reward;
@@ -1958,30 +1950,12 @@
                     const bob = Math.sin((e.animT || 0) * 6) * (e.flying ? 2.5 : 1.2) * Math.min(1.4, e.size);
                     const w = e.size * 50;
                     ctx.drawImage(png, ex - w/2, ey - w/2 + bob, w, w);
-                    if (e.hitFlash > 0) {
-                        const fsp = flashSprite(png);
-                        if (fsp) {
-                            const ga = ctx.globalAlpha;
-                            ctx.globalAlpha = ga * Math.min(1, e.hitFlash / 0.12) * 0.85;
-                            ctx.drawImage(fsp, ex - w/2, ey - w/2 + bob, w, w);
-                            ctx.globalAlpha = ga;
-                        }
-                    }
                 } else {
                     const frames = e.isBoss ? bossSprites[e.typeIndex] : enemySprites[e.typeIndex];
                     const spr = frames[Math.floor((e.animT || 0) * 6) % frames.length];
                     if (spr) {
                         const w = e.size * 50;
                         ctx.drawImage(spr, ex - w/2, ey - w/2, w, w);
-                        if (e.hitFlash > 0) {
-                            const fsp = flashSprite(spr);
-                            if (fsp) {
-                                const ga = ctx.globalAlpha;
-                                ctx.globalAlpha = ga * Math.min(1, e.hitFlash / 0.12) * 0.85;
-                                ctx.drawImage(fsp, ex - w/2, ey - w/2, w, w);
-                                ctx.globalAlpha = ga;
-                            }
-                        }
                     }
                 }
                 if (e.hp < e.maxHp) {
