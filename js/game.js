@@ -119,10 +119,30 @@
             }
             if (!panZoom) {
                 canvasBox.style.width = ''; canvasBox.style.height = ''; // режимы меняются: портретные размеры клипа не должны жить на десктопе
-                // почти во всё окно: панели перекрывают поле, а не сжимают его.
-                // Пол 0.12 вместо 0.25: в портрете телефона (393px) пол 0.25 делал канву
-                // (448px) шире окна — она резалась за краями; теперь честно вписываемся.
-                baseScale = Math.max(CFG.view.minScale, Math.min((window.innerWidth - CFG.view.windowMargin) / VW, (window.innerHeight - CFG.view.windowMargin) / VH));
+                // десктоп: поле целиком МЕЖДУ панелями — ни один путь не прячется.
+                // Раньше канва масштабировалась почти на всё окно, а полупрозрачные
+                // панели лежали поверх: в полный экран (1920x1080) верхний ряд
+                // дорожки и башни на нём уходили под топ-панель.
+                // 10+10 — отступы панелей от краёв окна, 14+14 — зазоры панель↔поле,
+                // 16 — padding+рамка обёртки, 6 — рамка контейнера поля. Пол 0.12 — страховка.
+                const topEl = document.getElementById('top-bar'), botEl = document.getElementById('bottom-bar');
+                const topH = topEl ? topEl.offsetHeight : 0, botH = botEl ? botEl.offsetHeight : 0;
+                const availW = window.innerWidth - CFG.view.windowMargin;
+                // вырожденный кейс: на низком окне с широким текстом панели (узкий
+                // десктоп 1280x600 — бар в шесть рядов) поле между панелями не
+                // помещается даже на полу minScale — тогда панели поверх поля,
+                // как раньше, лишь бы обёртка не давала скролл.
+                if (topH + botH + 50 > window.innerHeight - 200) {
+                    canvasBox.style.marginTop = ''; canvasBox.style.marginBottom = '';
+                    baseScale = Math.max(CFG.view.minScale, Math.min(availW / VW, (window.innerHeight - CFG.view.windowMargin) / VH));
+                } else {
+                    const availH = window.innerHeight - topH - botH - 50;
+                    baseScale = Math.max(CFG.view.minScale, Math.min(availW / VW, availH / VH));
+                    // отодвигаем поле из-под панелей: панель в 10px от края, обёртка в 4px,
+                    // зазор поле↔панель 8px
+                    canvasBox.style.marginTop = `${topH ? topH + 14 : 0}px`;
+                    canvasBox.style.marginBottom = `${botH ? botH + 14 : 0}px`;
+                }
             } else if (portraitFlow) {
                 // портрет-поток: колонка панель/поле/мультиборд/панель. Поле — cover по высоте
                 // клипа: прежнее «contain» схлопывало контейнер по ширине мультиборда
@@ -130,6 +150,7 @@
                 // пальцем; cover по высоте даёт клетку ~26px и панораму по горизонтали,
                 // обзор всей карты — щипком наружу (zoomMin < 1).
                 canvasBox.style.width = '100%';
+                canvasBox.style.marginTop = ''; canvasBox.style.marginBottom = ''; // десктопные отступы из-под панелей не живут в потоке
                 const topEl = document.getElementById('top-bar'), botEl = document.getElementById('bottom-bar'), multiEl = document.getElementById('multiboard');
                 const chrome = (topEl ? topEl.offsetHeight : 0) + (botEl ? botEl.offsetHeight : 0) + (multiEl ? multiEl.offsetHeight : 0);
                 // потолок 560px писан под телефон; на высоких экранах (планшет в
@@ -144,6 +165,7 @@
                 // инлайн-размеры из портрета снимаем: clip спозиционирован inset:0,
                 // а оставшийся style.height победил бы bottom:0 и срезал поле.
                 canvasBox.style.width = ''; canvasBox.style.height = '';
+                canvasBox.style.marginTop = ''; canvasBox.style.marginBottom = ''; // clip растянут inset:0 — десктопные отступы из-под панелей срезали бы поле
                 // cover по ширине, если кроп по высоте ≤ coverRatio — поле крупнее
                 // и без пустых полей по бокам; иначе честное вписывание.
                 const cw = canvasBox.clientWidth, ch = canvasBox.clientHeight;
@@ -279,6 +301,21 @@
         // Пересчёт после первого кадра и после свопов шрифтов — раскладка сходится сама.
         requestAnimationFrame(resize);
         if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => resize());
+        // панели дорастают и после fonts.ready: игра доливает текст в кнопки/статы
+        // (номера HP, «Авто-волна», объём) и бары на узких десктопах переносятся на
+        // новые ряды. Единый наблюдатель: высота хрома всегда актуальна и десктопным
+        // маргинам, и портрет-потоку. resize панели не двигает — цикла нет.
+        if (window.ResizeObserver) {
+            let roQueued = false;
+            const ro = new ResizeObserver(() => {
+                if (roQueued) return;
+                roQueued = true;
+                requestAnimationFrame(() => { roQueued = false; resize(); });
+            });
+            const tb = document.getElementById('top-bar'), bb = document.getElementById('bottom-bar');
+            if (tb) ro.observe(tb);
+            if (bb) ro.observe(bb);
+        }
 
         // ---------- GAME STATE ----------
         let gold = TD_BALANCE.start.gold, lives = TD_BALANCE.start.lives, waveNum = 0, waveActive = false, waveSpawningComplete = true, autoStart = false;

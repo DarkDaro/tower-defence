@@ -236,8 +236,25 @@ def main():
             if g3("document.getElementById('game-canvas').parentElement.classList.contains('panzoom')"):
                 failures.append("C: panzoom включился на десктопе")
             cw3 = g3("document.getElementById('game-canvas').getBoundingClientRect().width")
-            if abs(cw3 - (1440 - 24)) > 3:  # contain: min((1440-24)/1792,(900-24)/1008)*1792 = 1416
-                failures.append(f"C: десктопная вписывание изменилась ({cw3:.0f} вместо 1416)")
+            # contain между панелями: min((1440-24)/1792, (900-topH-botH-50)/1008);
+            # ожидание считаем из фактических высот панелей, а не магического числа
+            exp3 = g3("""(() => {
+                const th = document.getElementById('top-bar').offsetHeight,
+                      bh = document.getElementById('bottom-bar').offsetHeight,
+                      avail = Math.min(1440 - 24, 900 - th - bh - 50);
+                return avail / 1008 * 1792;
+            })()""")
+            if abs(cw3 - exp3) > 3:
+                failures.append(f"C: десктопная вписывание изменилась ({cw3:.0f} вместо {exp3:.0f})")
+            # поле целиком между панелями: верхний ряд дорожки не прячется под топ-панелью
+            gaps3 = g3("""(() => {
+                const tb = document.getElementById('top-bar').getBoundingClientRect(),
+                      bb = document.getElementById('bottom-bar').getBoundingClientRect(),
+                      cv = document.getElementById('game-canvas').getBoundingClientRect();
+                return [Math.round(cv.top - tb.bottom), Math.round(bb.top - cv.bottom)];
+            })()""")
+            if gaps3[0] < 0 or gaps3[1] < 0:
+                failures.append(f"C: поле заходит под панели (зазоры {gaps3[0]}/{gaps3[1]})")
 
             # ---------- D. Сейв: битый localStorage и битые сейвы не роняют игру ----------
             # D1: setItem всегда бросает (приватный режим Safari) + мусор вместо сейва:
