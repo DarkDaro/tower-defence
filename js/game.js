@@ -102,7 +102,11 @@
                 // вошли в портрет: мультиборд сворачиваем по умолчанию — поле важнее;
                 // заголовок «Убито врагов» разворачивает его обратно (плюс resize ниже)
                 const multi = document.getElementById('multiboard');
-                if (multi) multi.classList.add('collapsed');
+                if (multi) {
+                    multi.classList.add('collapsed');
+                    const mbCheck = document.getElementById('mb-check');
+                    if (mbCheck) mbCheck.checked = false; // галочка отражает свернутое состояние
+                }
             }
             // отступ мультиборда от верха = фактический низ топ-панели + зазор.
             // На телефоне топ-панель в два ряда кнопок (~90px) — прежние
@@ -1481,12 +1485,21 @@
         document.getElementById('pause-btn').onclick = ()=>{ setPaused(!paused); };
         document.getElementById('speed-btn').onclick = ()=>{ gameSpeed = nextSpeed(); document.getElementById('speed-btn').innerHTML = speedBtnLabel(); saveGame(); };
         document.getElementById('auto-btn').onclick = ()=>{ autoStart = !autoStart; const ab = document.getElementById('auto-btn'); ab.innerHTML = autoBtnLabel(autoStart); ab.classList.toggle('is-off', !autoStart); saveGame(); };
-        // мультиборд сворачивается по заголовку: на телефоне список убитых съедал полэкрана,
-        // в портрете он ещё и схлопывал контейнер поля по своей ширине; клик — тумблер для всех режимов
-        document.querySelectorAll('#multiboard h3').forEach(h => h.addEventListener('click', () => {
-            document.getElementById('multiboard').classList.toggle('collapsed');
-            resize(); // высота клипа зависит от высоты мультиборда — пересчитать
-        }));
+        // мультиборд сворачивается галочкой в заголовке (и кликом по любому
+        // заголовку): на телефоне список убитых съедал полэкрана, в портрете он
+        // ещё и схлопывал контейнер поля по своей ширине; тумблер для всех режимов
+        {
+            const mbCheck = document.getElementById('mb-check');
+            const syncMB = () => {
+                document.getElementById('multiboard').classList.toggle('collapsed', !mbCheck.checked);
+                resize(); // высота клипа зависит от высоты мультиборда — пересчитать
+            };
+            mbCheck.addEventListener('change', syncMB);
+            document.querySelectorAll('#multiboard h3').forEach(h => h.addEventListener('click', (e) => {
+                if (e.target.closest('label.mb-toggle')) return; // клик по галочке обрабатывается change'ем
+                mbCheck.checked = !mbCheck.checked; syncMB();
+            }));
+        }
         document.getElementById('lightning-btn').onclick = castLightning;
         document.getElementById('frost-btn').onclick = castFrost;
         document.getElementById('fire-rain-btn').onclick = castFireRain;

@@ -694,7 +694,17 @@ body.portrait-flow #multiboard { position: static; width: auto; margin: 4px; max
    в портрете по умолчанию свёрнут — поле важнее списка убитых */
 #multiboard h3 { cursor: pointer; }
 #multiboard h3::after { content: " \25BE"; opacity: 0.7; font-size: 0.8em; }
-#multiboard.collapsed h3::after { content: " \25B8"; }
+        /* галочка-тумблер сворачивания в заголовке мультиборда */
+        #multiboard .mb-toggle {
+            display: inline-flex; align-items: center; gap: 5px;
+            cursor: pointer;
+        }
+        #multiboard .mb-toggle input {
+            width: 12px; height: 12px;
+            accent-color: #b85a5a;
+            cursor: pointer;
+        }
+        #multiboard.collapsed h3::after { content: " \25B8"; }
 #multiboard.collapsed #kill-list, #multiboard.collapsed #stats-panel { display: none; }
 #multiboard.collapsed h3:not(:first-of-type) { display: none; }
 body.portrait-flow #bottom-bar { flex-direction: column; align-items: stretch; }
