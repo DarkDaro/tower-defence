@@ -104,6 +104,19 @@
                 const multi = document.getElementById('multiboard');
                 if (multi) multi.classList.add('collapsed');
             }
+            // отступ мультиборда от верха = фактический низ топ-панели + зазор.
+            // На телефоне топ-панель в два ряда кнопок (~90px) — прежние
+            // захардкоженные 64px прятали доску под панель, наружу выглядывал
+            // пустой хвост. В портрет-потоке доска в потоке — переменная не нужна,
+            // но и не мешает.
+            {
+                const topEl = document.getElementById('top-bar');
+                const contEl = document.querySelector('.canvas-container');
+                if (topEl && contEl && !portraitFlow) {
+                    const off = Math.round(topEl.getBoundingClientRect().bottom - contEl.getBoundingClientRect().top) + 10;
+                    document.documentElement.style.setProperty('--chrome-top', `${Math.max(10, off)}px`);
+                }
+            }
             if (!panZoom) {
                 canvasBox.style.width = ''; canvasBox.style.height = ''; // режимы меняются: портретные размеры клипа не должны жить на десктопе
                 // почти во всё окно: панели перекрывают поле, а не сжимают его.
@@ -120,9 +133,9 @@
                 const topEl = document.getElementById('top-bar'), botEl = document.getElementById('bottom-bar'), multiEl = document.getElementById('multiboard');
                 const chrome = (topEl ? topEl.offsetHeight : 0) + (botEl ? botEl.offsetHeight : 0) + (multiEl ? multiEl.offsetHeight : 0);
                 // потолок 560px писан под телефон; на высоких экранах (планшет в
-                // портрете) даём полю до 62% высоты окна — иначе колонка снова
+                // портрете) даём полю до 66% высоты окна — иначе колонка снова
                 // расходится с полем-полосой и вокруг пусто
-                const fieldCap = Math.max(560, Math.round(window.innerHeight * 0.62));
+                const fieldCap = Math.max(560, Math.round(window.innerHeight * 0.66));
                 canvasBox.style.height = `${Math.round(Math.max(240, Math.min(window.innerHeight - chrome - 56, fieldCap)))}px`;
                 const cw = canvasBox.clientWidth, ch = canvasBox.clientHeight;
                 baseScale = Math.max(CFG.view.minScale, Math.max(cw / VW, ch / VH));

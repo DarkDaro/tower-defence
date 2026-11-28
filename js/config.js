@@ -15,14 +15,15 @@ window.TD_CONFIG = {
     // как канва вписывается в окно; portraitPx — окей «поверни телефон».
     // Мобильный вид (тач): coverRatio — когда поле растягивать по ширине окна
     // (cover) вместо честного вписывания — если кроп по высоте не больше этой
-    // доли; zoomMax — предел щипка; dprCapTouch — кап DPR на телефонах (запас
-    // скорости отрисовки: разница с 3 на глаз почти нулевая, кадры — заметно).
+    // доли (1.6: поле крупнее, скрытый верх/низ доезжается панорамой);
+    // zoomMax — предел щипка; dprCapTouch — кап DPR на телефонах: 2.5 —
+    // компромисс чёткости и кадров на 3x-экранах (буфер всё равно режет bufferCap).
     view: {
         VW: 1792, VH: 1008,
         cell: 56, cols: 32, rows: 18,
-        dprCap: 3, dprCapTouch: 2, bufferCap: 4200,
+        dprCap: 3, dprCapTouch: 2.5, bufferCap: 4200,
         minScale: 0.12, windowMargin: 24,
-        portraitPx: 700, coverRatio: 1.45, zoomMax: 3, zoomMin: 0.6
+        portraitPx: 700, coverRatio: 1.6, zoomMax: 3, zoomMin: 0.6
     },
 
     // ---------- СПРАЙТЫ ----------

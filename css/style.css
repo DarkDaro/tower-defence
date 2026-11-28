@@ -562,8 +562,11 @@
 #top-bar .btn, #bottom-bar .btn { padding: 4px 10px; font-size: 12px; border-radius: 6px; }
 #top-bar .stat { padding: 2px 10px; font-size: 15px; }
 /* Мультиборд: ниже полупрозрачной верхней панели; низ — не ниже 66% высоты поля:
-   врата выхода стоят на правом краю на ~75% высоты, доска их не должна накрывать */
-#multiboard { top: 74px; max-height: max(180px, calc(66% - 74px)); }
+   врата выхода стоят на правом краю на ~75% высоты, доска их не должна накрывать.
+   Отступ — переменная --chrome-top (ставит resize() в game.js по ФАКТИЧЕСКОМУ низу
+   топ-панели: на телефоне она в два ряда и выше фиксированных 64px, доска без этого
+   пряталась под панель и выглядывала пустым хвостом). Фолбэки — прежние константы. */
+#multiboard { top: var(--chrome-top, 74px); max-height: max(180px, calc(66% - var(--chrome-top, 74px))); -webkit-overflow-scrolling: touch; }
 
 /* ================= Узкие окна: компактная нижняя панель ================= */
 /* Текст кнопок башен статичен (имя+цена не меняются) — сжатие не создаёт дёрганья.
@@ -638,7 +641,7 @@ body.immersive .canvas-container .canvas-clip { position: absolute; inset: 0; }
     .tower-btn .btn-sprite { width: 20px; height: 20px; }
     .tower-btn .tname { display: none; } /* на мобиле: иконка + цена */
     #selected-info { font-size: 12px; }
-    #multiboard { width: 150px; padding: 8px; font-size: 12px; top: 64px; max-height: max(140px, calc(66% - 64px)); }
+    #multiboard { width: 150px; padding: 8px; font-size: 12px; max-height: max(140px, calc(66% - var(--chrome-top, 64px))); }
     #multiboard h3 { font-size: 13px; }
 }
 /* --- Портрет-поток телефона: панели в поток, не поверх канвы ---
@@ -667,3 +670,24 @@ body.portrait-flow .stats { flex-wrap: wrap; justify-content: center; gap: 4px; 
 body.portrait-flow #top-bar .stat { padding: 1px 6px; }
 body.portrait-flow #mana-bar-bg { width: 90px; }
 body.portrait-flow #selected-info { min-width: 0; }
+
+/* --- Узкие экраны: оверлеи не распирают страницу --- */
+/* Оверлей-боксы жёсткие по ширине: у «Паузы» .pause-settings min-width 280px,
+   у «Победы» #overlay-stats min-width 320px, плюс padding 40px — суммарно ~400px.
+   На телефоне (320–430px) это давало горизонтальный скролл и уехавшие кнопки. */
+@media (max-width: 480px) {
+    .overlay { padding: 10px; } /* рамка бокса всегда внутри окна — без скролла */
+    .overlay-box { padding: 18px 14px; max-width: 100%; max-height: 100%; overflow-y: auto; }
+    .overlay-box h1 { font-size: 30px; margin-bottom: 12px; }
+    .pause-settings { min-width: 0; }
+    #overlay-stats { min-width: 0; }
+    .stat-line { gap: 12px; font-size: 15px; }
+    .stat-line b { font-size: 16px; }
+    .pause-hint { font-size: 12px; }
+    /* тост тоже мог вылезти за узкое окно */
+    #toast { max-width: calc(100vw - 24px); text-align: center; }
+    /* подсказка заклинаний — не шире окна */
+    #spell-tip { max-width: calc(100vw - 20px); }
+}
+/* iOS: плавный инерционный скролл внутри мультиборда и оверлей-боксов */
+#multiboard, .overlay-box { -webkit-overflow-scrolling: touch; }
