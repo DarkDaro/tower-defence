@@ -220,10 +220,13 @@
         .kill-emoji { display: inline-block; font-size: 14px; line-height: 20px; text-align: center; }
         .tower-tooltip {
             display: none;
-            position: absolute;
-            bottom: 120%;
-            left: 50%;
-            transform: translateX(-50%);
+            /* fixed, а не absolute: тултип живёт ВНУТРИ кнопки, у .btn
+               overflow:hidden (shine-эффект) — absolute срезался границами
+               кнопки и «не умещался». fixed не режется overflow предка.
+               Позицию (центр кнопки, над ней) задаёт JS на mouseenter. */
+            position: fixed;
+            left: 0; top: 0;
+            transform: translate(-50%, -100%);
             background: rgba(0,0,0,0.9);
             border: 1px solid #b85a5a;
             border-radius: 8px;
@@ -234,7 +237,8 @@
             z-index: 20;
             pointer-events: none;
         }
-        .tower-btn:hover .tower-tooltip {
+        .tower-btn:hover .tower-tooltip,
+        .tower-tooltip.show {
             display: block;
         }
         .info-panel {

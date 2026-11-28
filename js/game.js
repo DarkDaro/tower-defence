@@ -661,6 +661,26 @@
                 btn.innerHTML = `<img class="btn-sprite" src="assets/sprites/towers/${TOWER_FILES[key]}.png" alt=""> <span class="tname">${d.name}</span> (${d.cost}<span class="ic ic-gold"><svg class="sicon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="8" fill="#ffcf7a" stroke="#9a6a10" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="none" stroke="#9a6a10" stroke-width="1.5"/><path d="M12 9v6" stroke="#9a6a10" stroke-width="1.5"/></svg></span>)<div class="tower-tooltip">${tooltip}</div>`;
                 const btnImg = btn.querySelector('img.btn-sprite');
                 btnImg.addEventListener('error', () => { btnImg.src = towerSprites[key].toDataURL(); }, { once: true });
+                // тултип fixed: живёт в body (чистый containing block — внутри
+                // кнопки его «резал» overflow:hidden shine-эффекта, а fixed от
+                // предков вёл себя непредсказуемо). Позиция — центр кнопки, над ней.
+                btn.addEventListener('mouseenter', () => {
+                    const tt = btn.querySelector('.tower-tooltip');
+                    if (!tt) return;
+                    document.body.appendChild(tt); // выносим из кнопки: hover-селектор CSS больше не сработает — показ классом
+                    tt.classList.add('show');
+                    const r = btn.getBoundingClientRect();
+                    tt.style.left = `${r.left + r.width/2}px`;
+                    tt.style.top = `${r.top - 6}px`;
+                    // clamp: тултип не должен вылезать за края окна
+                    const tr = tt.getBoundingClientRect();
+                    if (tr.left < 8) tt.style.left = `${parseFloat(tt.style.left) + (8 - tr.left)}px`;
+                    else if (tr.right > window.innerWidth - 8) tt.style.left = `${parseFloat(tt.style.left) - (tr.right - window.innerWidth + 8)}px`;
+                });
+                btn.addEventListener('mouseleave', () => {
+                    const tt = document.body.querySelector(`.tower-tooltip.show`);
+                    if (tt) tt.classList.remove('show');
+                });
                 btn.addEventListener('click', () => {
                     if (paused || gameOver || victory) return;
                     selectedBuildType = selectedBuildType === key ? null : key;
