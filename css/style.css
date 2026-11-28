@@ -291,12 +291,16 @@
             width: 100%; height: 100%;
             background: rgba(0,0,0,0.8);
             display: flex;
-            justify-content: center;
-            align-items: center;
+            /* центровка через margin:auto у бокса: в ландшафте телефона (высота
+               360-432px) бокс паузы ~476px выше окна — align-items:center обрезал
+               его сверху и снизу без доступа к «Продолжить». overflow:auto даёт
+               скролл самого оверлея, бокс при нехватке места уходит в начало. */
+            overflow: auto;
             z-index: 200;
             backdrop-filter: blur(4px);
         }
         .overlay-box {
+            margin: auto;
             background: linear-gradient(145deg, #3a2020, #1f1010);
             border: 3px solid #ff5555;
             border-radius: 24px;
@@ -644,6 +648,19 @@ body.immersive .canvas-container .canvas-clip { position: absolute; inset: 0; }
     #multiboard { width: 150px; padding: 8px; font-size: 12px; max-height: max(140px, calc(66% - var(--chrome-top, 64px))); }
     #multiboard h3 { font-size: 13px; }
 }
+/* --- Ландшафтный телефон: компактнее панели — выше поле ---
+   В иммерсиве панели лежат ПОВЕРХ канвы: каждый сэкономленный пиксель высоты —
+   сразу пиксель поля. Двухрядная топ-панель с «десктопными» паддингами съедала
+   ~90px из 360; прижимаем внутренние отступы (кнопки остаются ≥30px высотой —
+   тапабельность держится, башни тапаются снизу, где панель не тронута). */
+@media (orientation: landscape) and (max-width: 950px) {
+    #top-bar { padding: 3px 10px; gap: 4px; }
+    #top-bar .stat { padding: 1px 8px; font-size: 14px; }
+    #top-bar .btn { padding: 3px 8px; }
+    #mana-bar-bg { width: 100px; }
+    #bottom-bar { padding: 3px 10px; }
+    .tower-btn { min-height: 36px; padding: 3px 5px; }
+}
 /* --- Портрет-поток телефона: панели в поток, не поверх канвы ---
    Поле 1792x1008 в портрете ужмается до ~370x210 — перекрывающие панели
    съедали его целиком и наезжали друг на друга. Колонка: панель, поле,
@@ -677,7 +694,7 @@ body.portrait-flow #selected-info { min-width: 0; }
    На телефоне (320–430px) это давало горизонтальный скролл и уехавшие кнопки. */
 @media (max-width: 480px) {
     .overlay { padding: 10px; } /* рамка бокса всегда внутри окна — без скролла */
-    .overlay-box { padding: 18px 14px; max-width: 100%; max-height: 100%; overflow-y: auto; }
+    .overlay-box { padding: 18px 14px; } /* центровка и скролл — в базовом правиле .overlay */
     .overlay-box h1 { font-size: 30px; margin-bottom: 12px; }
     .pause-settings { min-width: 0; }
     #overlay-stats { min-width: 0; }
