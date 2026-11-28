@@ -213,8 +213,14 @@
             const eff = baseScale * zoom;
             const dpr = panZoom ? Math.min(DPR, CFG.view.dprCapTouch) : DPR;
             const q = Math.min(dpr, CFG.view.bufferCap / (VW * eff));
-            canvas.width = Math.max(1, Math.round(VW * eff * q));
-            canvas.height = Math.max(1, Math.round(VH * eff * q));
+            // присваивание canvas.width/height ОЧИЩАЕТ буфер — делаем это только
+            // при реальной смене размера. ResizeObserver дёргает resize() при
+            // каждом изменении высоты панелей (массовый апгрейд перестраивает
+            // selected-info — бар «дышит»): без гварда каждый вызов стирал канву
+            // до следующей отрисовки — поле моргало при постройке/апгрейде.
+            const bw = Math.max(1, Math.round(VW * eff * q));
+            const bh = Math.max(1, Math.round(VH * eff * q));
+            if (canvas.width !== bw || canvas.height !== bh) { canvas.width = bw; canvas.height = bh; }
             ctx.setTransform(canvas.width / VW, 0, 0, canvas.height / VH, 0, 0);
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = 'high';
