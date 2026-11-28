@@ -2512,8 +2512,13 @@
                     playDefeat();
                 }
             }
-            drawScene(performance.now());
-            updateUI();
+            // Страховка: исключение в отрисовке или HUD НЕ должно убивать цикл —
+            // иначе поле навсегда чёрное/застывшее (resize очистил буфер, никто не
+            // перерисовал). Логируем и продолжаем кадр за кадром.
+            try { drawScene(performance.now()); }
+            catch (err) { console.error('drawScene:', err); }
+            try { updateUI(); }
+            catch (err) { console.error('updateUI:', err); }
             requestAnimationFrame(loop);
         }
 
