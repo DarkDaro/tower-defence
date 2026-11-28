@@ -1925,10 +1925,19 @@
                     ctx.fillStyle = 'rgba(0,0,0,0.4)';
                     ctx.beginPath(); ctx.ellipse(x, y + CELL*0.32, CELL*0.44, CELL*0.13, 0, 0, 2*Math.PI); ctx.fill();
                     const w = CELL * 1.6 * pulse;
-                    ctx.drawImage(pngT, x - w/2 + kdx, y - w*0.66 + kdy, w, w);
+                    // верхний ряд карты: спрайт со шпилями уходит за верх канвы и
+                    // срезается краем — прижимаем к границе вместо обрезки
+                    let sy = y - w*0.66 + kdy;
+                    if (sy < 0) sy = 0;
+                    ctx.drawImage(pngT, x - w/2 + kdx, sy, w, w);
                 } else {
                     const spr = towerSprites[t.type];
-                    if (spr) ctx.drawImage(spr, x - spr.width*0.65/SPRITE_Q + kdx, y - spr.height*0.72/SPRITE_Q + kdy, spr.width*1.3/SPRITE_Q * pulse, spr.height*1.3/SPRITE_Q * pulse);
+                    if (spr) {
+                        // тот же прижим верха: процедурный спрайт тоже срезался краем
+                        let sy = y - spr.height*0.72/SPRITE_Q + kdy;
+                        if (sy < 0) sy = 0;
+                        ctx.drawImage(spr, x - spr.width*0.65/SPRITE_Q + kdx, sy, spr.width*1.3/SPRITE_Q * pulse, spr.height*1.3/SPRITE_Q * pulse);
+                    }
                 }
                 ctx.fillStyle='#ffaa00'; ctx.font='bold 12px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='alphabetic';
                 for (let i=0;i<t.level;i++) ctx.fillText('★', x-16 + i*11, y-24);
