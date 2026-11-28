@@ -543,6 +543,25 @@
         const TOWER_FILES = { archer:'archer', cannon:'cannon', ice:'ice', magic:'magic', poison:'poison', lightning:'lightning', buffer:'drum', siege:'siege' };
         for (const k in TOWER_FILES) { const im = new Image(); im.src = 'assets/sprites/towers/' + TOWER_FILES[k] + '.png'; pngTowers[k] = im; }
         const pngOk = im => im.complete && im.naturalWidth > 0;
+        // Вспышка попадания — ТОЛЬКО у боссов: силуэт спрайта, перекрашенный в белый
+        // (кэш на изображение), поверх обычного спрайта с мягкой альфой 0.4.
+        // Обычные юниты не мигают — их полоса HP читается без вспышки.
+        const flashCache = new WeakMap();
+        function flashSprite(im) {
+            if (!im || !im.width) return null;
+            let c = flashCache.get(im);
+            if (!c) {
+                c = document.createElement('canvas');
+                c.width = im.width; c.height = im.height;
+                const g = c.getContext('2d');
+                g.drawImage(im, 0, 0);
+                g.globalCompositeOperation = 'source-in';
+                g.fillStyle = '#fff';
+                g.fillRect(0, 0, c.width, c.height);
+                flashCache.set(im, c);
+            }
+            return c;
+        }
         function paintTowerSprite(g, s, key, d) {
             const cx = s/2, baseY = s*0.68;
             // тень
@@ -732,6 +751,7 @@
             }
             update(dt) {
                 if (!this.alive) return;
+                if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt); // вспышка (только боссы) гаснет быстро
                 if (this.regen && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * this.regen * dt);
                 if (this.invisible) { this.invisibleTimer -= dt; if (this.invisibleTimer <= 0) this.invisible = false; }
                 if (this.invisibleCD > 0) this.invisibleCD -= dt;
@@ -799,6 +819,7 @@
                 if (this.curseTimer > 0 && this.curseAmp > 0) dmg *= (1 + this.curseAmp); // проклятие — от ВСЕХ источников, включая яд
                 if (dmg < AB.minDamage) dmg = AB.minDamage;
                 this.hp -= dmg;
+                if (this.isBoss && !fromDot && !this.invisible) this.hitFlash = 0.12; // мягкая вспышка только у боссов: доты не мигают — тикают 4 раза в секунду
                 if (this.hp <= 0) {
                     this.alive = false;
                     gold += this.reward;
@@ -1950,12 +1971,30 @@
                     const bob = Math.sin((e.animT || 0) * 6) * (e.flying ? 2.5 : 1.2) * Math.min(1.4, e.size);
                     const w = e.size * 50;
                     ctx.drawImage(png, ex - w/2, ey - w/2 + bob, w, w);
+                    if (e.isBoss && e.hitFlash > 0) {
+                        const fsp = flashSprite(png);
+                        if (fsp) {
+                            const ga = ctx.globalAlpha;
+                            ctx.globalAlpha = ga * Math.min(1, e.hitFlash / 0.12) * 0.4;
+                            ctx.drawImage(fsp, ex - w/2, ey - w/2 + bob, w, w);
+                            ctx.globalAlpha = ga;
+                        }
+                    }
                 } else {
                     const frames = e.isBoss ? bossSprites[e.typeIndex] : enemySprites[e.typeIndex];
                     const spr = frames[Math.floor((e.animT || 0) * 6) % frames.length];
                     if (spr) {
                         const w = e.size * 50;
                         ctx.drawImage(spr, ex - w/2, ey - w/2, w, w);
+                        if (e.isBoss && e.hitFlash > 0) {
+                            const fsp = flashSprite(spr);
+                            if (fsp) {
+                                const ga = ctx.globalAlpha;
+                                ctx.globalAlpha = ga * Math.min(1, e.hitFlash / 0.12) * 0.4;
+                                ctx.drawImage(fsp, ex - w/2, ey - w/2, w, w);
+                                ctx.globalAlpha = ga;
+                            }
+                        }
                     }
                 }
                 if (e.hp < e.maxHp) {
