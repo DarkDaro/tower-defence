@@ -64,9 +64,17 @@
         const isCoarse = window.matchMedia('(pointer: coarse)').matches;
         // порог портрет-потока — из конфига (CFG.view.portraitPx): та же ручка, что у
         // оверлея «поверни» (checkOrientation); CSS-правила портрета вешаются на
-        // body.portrait-flow (класс ниже), чтобы число жило в одном месте
-        const portraitFlowQuery = window.matchMedia(`(orientation: portrait) and (max-width: ${CFG.view.portraitPx}px)`);
+        // body.portrait-flow (класс ниже), чтобы число жило в одном месте.
+        // Тач-устройство в портрете всегда идёт в поток (телефон и планшет):
+        // планшет шире порога, но contain в иммерсивном режиме давал полосу поля
+        // посреди пустого экрана (16:9-карта на 3:4-экране); колонка потока
+        // заполняет экран панелями и держит поле крупным (cover по высоте клипа).
+        // На десктопе поток включается только в узких портретных окнах (≤portraitPx) —
+        // как раньше, без сюрпризов на широких мониторах.
+        const portraitOrientQuery = window.matchMedia('(orientation: portrait)');
+        const narrowPortraitQuery = window.matchMedia(`(orientation: portrait) and (max-width: ${CFG.view.portraitPx}px)`);
         let zoom = 1, panX = 0, panY = 0, baseScale = 0.2, panZoom = false;
+        let viewKey = null; // «форма окна+режим» последней центровки панорамы (resize)
         const activePointers = new Map();
         let dragBase = null, pinchBase = null, viewMoved = false, sharpTimer = null, suppressClickUntil = 0;
 
@@ -84,7 +92,7 @@
             if (panZoom) clampPan(); // на десктопе канву центрует flex
         }
         function resize() {
-            const portraitFlow = portraitFlowQuery.matches;
+            const portraitFlow = (isCoarse ? portraitOrientQuery : narrowPortraitQuery).matches;
             const wasPortrait = document.body.classList.contains('portrait-flow');
             panZoom = isCoarse; // десктоп не трогаем вообще
             document.body.classList.toggle('immersive', panZoom && !portraitFlow);
@@ -111,7 +119,11 @@
                 canvasBox.style.width = '100%';
                 const topEl = document.getElementById('top-bar'), botEl = document.getElementById('bottom-bar'), multiEl = document.getElementById('multiboard');
                 const chrome = (topEl ? topEl.offsetHeight : 0) + (botEl ? botEl.offsetHeight : 0) + (multiEl ? multiEl.offsetHeight : 0);
-                canvasBox.style.height = `${Math.round(Math.max(240, Math.min(window.innerHeight - chrome - 56, 560)))}px`;
+                // потолок 560px писан под телефон; на высоких экранах (планшет в
+                // портрете) даём полю до 62% высоты окна — иначе колонка снова
+                // расходится с полем-полосой и вокруг пусто
+                const fieldCap = Math.max(560, Math.round(window.innerHeight * 0.62));
+                canvasBox.style.height = `${Math.round(Math.max(240, Math.min(window.innerHeight - chrome - 56, fieldCap)))}px`;
                 const cw = canvasBox.clientWidth, ch = canvasBox.clientHeight;
                 baseScale = Math.max(CFG.view.minScale, Math.max(cw / VW, ch / VH));
             } else {
@@ -126,6 +138,27 @@
                 const contain = Math.max(CFG.view.minScale, Math.min(fitW, fitH));
                 const cover = Math.max(fitW, fitH);
                 baseScale = (cover <= contain * CFG.view.coverRatio) ? cover : contain;
+                // letterbox: при contain канва меньше окна — сжимаем окно панорамы
+                // до размера канвы и центрируем его. Без этого клип оставался
+                // растянутым на весь экран, и вокруг поля зияли пустые зоны
+                // (планшет в портрете: полоса поля 429px посреди клипа 1018px).
+                // Инлайн перекрывает inset:0 из CSS; transform центрует клип, а
+                // pan-трансформ живёт на самой канве и не конфликтует.
+                const lw = Math.round(VW * baseScale), lh = Math.round(VH * baseScale);
+                if (lw < cw || lh < ch) {
+                    canvasBox.style.width = `${lw}px`;
+                    canvasBox.style.height = `${lh}px`;
+                    canvasBox.style.left = '50%';
+                    canvasBox.style.top = '50%';
+                    canvasBox.style.right = 'auto';
+                    canvasBox.style.bottom = 'auto';
+                    canvasBox.style.transform = 'translate(-50%, -50%)';
+                } else {
+                    // cover или точное совпадение: клип — всё окно, инлайн-центровку снимаем
+                    canvasBox.style.left = ''; canvasBox.style.top = '';
+                    canvasBox.style.right = ''; canvasBox.style.bottom = '';
+                    canvasBox.style.transform = '';
+                }
             }
             layoutCanvas();
             // физический буфер под реальный размер на экране — чёткость на любом окне;
@@ -138,6 +171,25 @@
             ctx.setTransform(canvas.width / VW, 0, 0, canvas.height / VH, 0, 0);
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = 'high';
+            // при входе в тач-режим или смене окна канва, увеличенная cover'ом,
+            // прижималась к левому/верхнему краю: правый край карты с вратами
+            // выхода был обрезан, пока игрок сам не догадался подвинуть поле.
+            // Центрируем pan — виден центр карты. Ключ вида не даёт сбрасывать
+            // панораму после каждого жеста: gestureSharp тоже вызывает resize(),
+            // но размеры окна панорамы при этом не меняются.
+            if (panZoom) {
+                const bw = canvasBox.clientWidth, bh = canvasBox.clientHeight;
+                const key = `${bw}x${bh}|${document.body.className}`;
+                if (key !== viewKey) {
+                    viewKey = key;
+                    const w = Math.round(VW * eff), h = Math.round(VH * eff);
+                    panX = Math.min(0, Math.max(bw - w, (bw - w) / 2));
+                    panY = Math.min(0, Math.max(bh - h, (bh - h) / 2));
+                    canvas.style.transform = `translate(${panX}px, ${panY}px)`;
+                }
+            } else {
+                viewKey = '';
+            }
         }
         // щипок/панорама: pointer-события, два пальца — зум вокруг середины,
         // один палец — панорама (работает, только когда канва больше окна)
