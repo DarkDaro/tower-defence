@@ -823,3 +823,10 @@ body.portrait-flow #selected-info { min-width: 0; }
 }
 /* iOS: плавный инерционный скролл внутри мультиборда и оверлей-боксов */
 #multiboard, .overlay-box { -webkit-overflow-scrolling: touch; }
+
+/* --- Выбор карты в меню паузы (этап C, DESIGN.md §7) --- */
+.map-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 34px; }
+.map-label { font-size: 14px; color: var(--text-dim); font-family: 'Cormorant Unicase', 'Grenze Gotisch', serif; letter-spacing: 1px; }
+.map-select { display: flex; gap: 8px; flex-wrap: wrap; }
+.map-btn { font-size: 13px; padding: 5px 10px; }
+.map-btn.active { border-color: var(--accent); box-shadow: 0 0 12px var(--accent), inset 0 0 8px rgba(var(--danger-rgb), 0.25); color: var(--white); }

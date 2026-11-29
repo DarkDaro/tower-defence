@@ -2,8 +2,12 @@
 // ТЕМЫ ПОЛЯ (docs/DESIGN.md §7) — токены, вынесенные из drawScene
 // scripts/theme_terrain_extract.py. Цитадель Орды = дефолт (эталон).
 // ====================================================================
-window.TD_THEME = {
-    terrain: {
+// Реестр тем: TD_THEMES[<ключ карты>]; ключи совпадают с TD_MAPS (js/map*.js).
+window.TD_THEMES = {
+    citadel: {
+        name: 'Цитадель Орды',
+        ui: 'citadel',
+        terrain: {
         checker0: '#241813',
         checker1: '#1d120e',
         treeTrunk: '#241610',
@@ -53,5 +57,6 @@ window.TD_THEME = {
         gateRing: '200,80,255',
         spawnPortal: '255,90,40',
         spawnPortal2: '150,30,10',
-    }
+        }
+    } // citadel
 };

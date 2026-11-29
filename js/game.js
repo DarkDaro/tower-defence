@@ -47,6 +47,18 @@
         const COLS = CFG.view.cols;
         const ROWS = CFG.view.rows;
 
+        // ---------- КАРТА И ТЕМА (этап C, DESIGN.md §7) ----------
+        // Реестр карт — window.TD_MAPS (js/map.js + map_*.js), тем — window.TD_THEMES
+        // (js/theme.js). Выбор в localStorage 'td_map' (кнопки в меню паузы),
+        // вступает при перезагрузке страницы: карта и тема собираются один раз здесь.
+        const MAP_LIST = window.TD_MAPS || { citadel: { name: 'Цитадель Орды', map: window.TD_MAP } };
+        let MAP_KEY = 'citadel';
+        const savedMap = localStorage.getItem('td_map');
+        if (savedMap && MAP_LIST[savedMap]) MAP_KEY = savedMap;
+        const TD_MAP = MAP_LIST[MAP_KEY].map;
+        const TD_THEME = (window.TD_THEMES && (window.TD_THEMES[MAP_KEY] || window.TD_THEMES.citadel)) || { terrain: window.TD_THEME.terrain, ui: 'citadel' };
+        document.documentElement.dataset.theme = TD_THEME.ui || 'citadel';
+
         // ---------- ВИД: вписывание поля, зум и панорама ----------
         // Три режима (выбираются в resize()):
         //  десктоп    — как всегда: канва «contain» вписывается в окно, без зума;
@@ -1536,6 +1548,20 @@
         document.getElementById('pm-hpnum').onclick = () => setHpNumbers(!showHpNumbers);
         document.getElementById('hp-num-btn').onclick = () => setHpNumbers(!showHpNumbers);
         document.getElementById('pm-restart').onclick = () => resetGame();
+
+        // выбор карты: кнопки строятся из реестра TD_MAPS (новые карты подхватятся сами),
+        // клик — сейв выбора и перезагрузка страницы
+        const mapBox = document.getElementById('map-select');
+        if (mapBox) {
+            Object.keys(MAP_LIST).forEach(k => {
+                const b = document.createElement('button');
+                b.className = 'btn map-btn';
+                b.textContent = MAP_LIST[k].name;
+                if (k === MAP_KEY) b.classList.add('active');
+                b.onclick = () => { if (k !== MAP_KEY) { localStorage.setItem('td_map', k); location.reload(); } };
+                mapBox.appendChild(b);
+            });
+        }
 
         document.getElementById('pause-btn').onclick = ()=>{ setPaused(!paused); };
         document.getElementById('speed-btn').onclick = ()=>{ gameSpeed = nextSpeed(); document.getElementById('speed-btn').innerHTML = speedBtnLabel(); saveGame(); };
