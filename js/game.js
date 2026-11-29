@@ -51,12 +51,14 @@
         // Реестр карт — window.TD_MAPS (js/map.js + map_*.js), тем — window.TD_THEMES
         // (js/theme.js). Выбор в localStorage 'td_map' (кнопки в меню паузы),
         // вступает при перезагрузке страницы: карта и тема собираются один раз здесь.
-        const MAP_LIST = window.TD_MAPS || { citadel: { name: 'Цитадель Орды', map: window.TD_MAP } };
+        const MAP_LIST = window.TD_MAPS;
+        if (!MAP_LIST || !MAP_LIST.citadel) throw new Error('TD_MAPS не загружен: проверь js/map.js и порядок скриптов в index.html');
         let MAP_KEY = 'citadel';
         const savedMap = localStorage.getItem('td_map');
         if (savedMap && MAP_LIST[savedMap]) MAP_KEY = savedMap;
         const TD_MAP = MAP_LIST[MAP_KEY].map;
-        const TD_THEME = (window.TD_THEMES && (window.TD_THEMES[MAP_KEY] || window.TD_THEMES.citadel)) || { terrain: window.TD_THEME.terrain, ui: 'citadel' };
+        const TD_THEME = window.TD_THEMES ? (window.TD_THEMES[MAP_KEY] || window.TD_THEMES.citadel) : null;
+        if (!TD_THEME || !TD_THEME.terrain) throw new Error('TD_THEMES не загружен: проверь js/theme.js и порядок скриптов в index.html');
         document.documentElement.dataset.theme = TD_THEME.ui || 'citadel';
 
         // ---------- ВИД: вписывание поля, зум и панорама ----------
@@ -411,9 +413,10 @@
         let stats = { towersBuilt: 0, goldEarned: 0, enemiesKilled: 0, wavesCompleted: 0 };
         let selectedTower = null, selectedBuildType = null; let massSelType = null;
         let gameSpeed = 1, paused = false, gameOver = false, victory = false;
-        // цифры HP над врагами: по умолчанию скрыты, тумблер «Цифры» (верхняя панель и пауза)
+        // цифры HP над врагами: по умолчанию скрыты, тумблер «Цифры» (верхняя панель и пауза).
+        // Настройка per-карта — у каждой карты свои тумблеры, как и сейв
         let showHpNumbers = false;
-        try { showHpNumbers = localStorage.getItem('td_hp_numbers') === '1'; } catch(e) {}
+        try { showHpNumbers = localStorage.getItem('td_hp_numbers_' + MAP_KEY) === '1'; } catch(e) {}
         let lightningCD = 0, frostCD = 0, fireRainCD = 0;
         let hoverCol = -1, hoverRow = -1;
         // длина по конфигу: добавишь врага/босса в balance.js — счётчик не сломается
@@ -1164,7 +1167,16 @@
         // из игрового цикла (конец волны) и из кликов, необработанное исключение
         // остановило бы игру. Битый/чужой сейв — не интерпретируем «как получится»,
         // а отбрасываем: NaN-урон башни делает врага неуязвимым (takeDamage: dmg<min).
-        const SAVE_KEY = 'td_save', SAVE_VERSION = 1;
+        // сейв per-карта: прогресс/башни одной карты не переносятся на другую
+        // (дороги и запреты стройки разные). Легаси td_save (до реестра карт)
+        // один раз мигрирует в ключ цитадели.
+        const SAVE_KEY = 'td_save_' + MAP_KEY, SAVE_VERSION = 1;
+        try {
+            if (!localStorage.getItem(SAVE_KEY) && localStorage.getItem('td_save')) {
+                localStorage.setItem(SAVE_KEY, localStorage.getItem('td_save'));
+                localStorage.removeItem('td_save');
+            }
+        } catch (e) { /* играем без сейва */ }
         const numOr = (v, dflt, min, max) => (typeof v === 'number' && isFinite(v)) ? Math.min(max, Math.max(min, v)) : dflt;
 
         function saveGame() {
@@ -1196,12 +1208,17 @@
                 if (CFG.timing.speeds.includes(state.gameSpeed)) { gameSpeed = state.gameSpeed; document.getElementById('speed-btn').innerHTML = speedBtnLabel(); }
                 if (state.volume !== undefined) setVolume(numOr(state.volume, CFG.sound.defaultVolume, 0, 1));
                 // валидация башен: неизвестный тип/уровень/клетка в сейве → Tower.cfg дал бы
-                // undefined (NaN-урон, враг неуязвим для такой башни) — бракуем запись целиком
+                // undefined (NaN-урон, враг неуязвим для такой башни) — бракуем запись целиком.
+                // Плюс дорожные проверки: сейв мог прийти с другой карты (или легаси-миграции) —
+                // клетка на дороге или дубликат клетки = брак
+                const seenCells = new Set();
                 towers = (Array.isArray(state.towers) ? state.towers : []).filter(t =>
                     t && typeof t === 'object' && towerDefs[t.type] &&
                     Number.isInteger(t.col) && Number.isInteger(t.row) &&
                     t.col >= 0 && t.col < CFG.view.cols && t.row >= 0 && t.row < CFG.view.rows &&
-                    Number.isInteger(t.level) && t.level >= 1 && t.level <= TD_BALANCE.maxLevel
+                    Number.isInteger(t.level) && t.level >= 1 && t.level <= TD_BALANCE.maxLevel &&
+                    !pathSet.has(t.col + ',' + t.row) &&
+                    !seenCells.has(t.col + ',' + t.row) && seenCells.add(t.col + ',' + t.row)
                 ).map(t => { const tw = new Tower(t.col, t.row, t.type); tw.level = t.level; return tw; });
                 if (state.buildType && towerDefs[state.buildType]) {
                     selectedBuildType = state.buildType;
@@ -1563,7 +1580,9 @@
                 b.className = 'btn map-btn';
                 b.textContent = MAP_LIST[k].name;
                 if (k === MAP_KEY) b.classList.add('active');
-                b.onclick = () => { if (k !== MAP_KEY) { localStorage.setItem('td_map', k); location.reload(); } };
+                // переключение в бою: сначала сейвим текущую карту (её прогресс
+                // обособлен в td_save_<текущая>), затем грузим выбранную
+                b.onclick = () => { if (k !== MAP_KEY) { try { saveGame(); } catch (e) {} localStorage.setItem('td_map', k); location.reload(); } };
                 mapBox.appendChild(b);
             });
         }
@@ -1681,7 +1700,7 @@
         }
         function setHpNumbers(v) {
             showHpNumbers = v;
-            try { localStorage.setItem('td_hp_numbers', v ? '1' : '0'); } catch(e) {}
+            try { localStorage.setItem('td_hp_numbers_' + MAP_KEY, v ? '1' : '0'); } catch(e) {}
             const top = document.getElementById('hp-num-btn');
             if (top) { top.innerHTML = hpNumBtnLabel(v); top.classList.toggle('is-off', !v); }
             const pm = document.getElementById('pm-hpnum');
