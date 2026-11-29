@@ -410,6 +410,11 @@
         // ускорением и рестартом без гонок таймеров
         let spawnQueue = [];
         let spawnClock = 0;
+        // пересчёт аур не каждый кадр: O(n²) пар врагов (wisp-аура) — главный
+        // не-рендерный расход при толпе (126+ → ~14 fps в стрессе). Буст живёт
+        // между тиками (сброс только в тике), 6 кадров ≈ 100мс — визуально
+        // незаметно
+        let auraTick = 0;
         let waveElapsed = 0;
         let autoTimer = -1;
         let totalPlayTime = 0; // секунд чистой игры
@@ -2555,16 +2560,24 @@
                 }
                 // Авто-старт следующей волны
                 if (autoTimer >= 0) { autoTimer -= eDt; if (autoTimer < 0) { autoTimer = -1; if (autoStart && !waveActive) startWave(); } }
-                // Reset speed boosts
-                enemies.forEach(e => { e.speedBoost = 1; });
-                // Apply speed auras
-                enemies.forEach(e => {
-                    if (e.auraSpeed && e.alive) {
-                        enemies.forEach(o => {
-                            if (o !== e && o.alive && Math.hypot(e.x-o.x, e.y-o.y) < e.auraRadius) o.speedBoost = Math.max(o.speedBoost, e.auraSpeed);
-                        });
-                    }
-                });
+                // Reset speed boosts + auras: раз в auraTick кадров, квадрат
+                // расстояния вместо Math.hypot (hypot заметно дороже, граница
+                // круга идентична)
+                if (--auraTick <= 0) {
+                    auraTick = 6;
+                    enemies.forEach(e => { e.speedBoost = 1; });
+                    enemies.forEach(e => {
+                        if (e.auraSpeed && e.alive) {
+                            const r2 = e.auraRadius * e.auraRadius;
+                            enemies.forEach(o => {
+                                if (o !== e && o.alive) {
+                                    const dx = e.x-o.x, dy = e.y-o.y;
+                                    if (dx*dx + dy*dy < r2) o.speedBoost = Math.max(o.speedBoost, e.auraSpeed);
+                                }
+                            });
+                        }
+                    });
+                }
                 enemies.forEach(e=>e.update(eDt)); enemies = enemies.filter(e=>e.alive);
                 // Apply buffer tower auras
                 towers.forEach(t => { t.buffMult = 1; });
@@ -2572,10 +2585,11 @@
                     if (b.type === 'buffer') {
                         const bx = (b.col+0.5)*CELL, by = (b.row+0.5)*CELL;
                         const cfg = b.cfg;
+                        const r2 = cfg.auraRadius * cfg.auraRadius;
                         towers.forEach(t => {
                             if (t !== b) {
-                                const d = Math.hypot((t.col+0.5)*CELL - bx, (t.row+0.5)*CELL - by);
-                                if (d <= cfg.auraRadius) t.buffMult = Math.max(t.buffMult, 1 + cfg.auraBuff);
+                                const dx = (t.col+0.5)*CELL - bx, dy = (t.row+0.5)*CELL - by;
+                                if (dx*dx + dy*dy <= r2) t.buffMult = Math.max(t.buffMult, 1 + cfg.auraBuff);
                             }
                         });
                     }
