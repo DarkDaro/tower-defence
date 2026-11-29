@@ -20,6 +20,7 @@ Canvas tower-defence (ванильный JS, без сборки): поле 1792
 | `js/game.js` | вся логика: Tower/Enemy/Projectile, спеллы, drawScene, resize/панорама, HUD, сейв, `__TD` (тестовые хуки: build/up/spawn/setGold/setWave/setSpeed/state) |
 | `css/style.css` | слои: базовые панели, «этап 5» (панели absolute поверх поля), портрет-поток, иммерсив, тултипы |
 | `assets/sprites/` | PNG towers/enemies/bosses 160×160; `docs/` — dev-log, глоссарий |
+| `docs/DESIGN.md` | **дизайн-система (метафайл)**: палитра/шрифты/геометрия/оформление из кода + план тем и трёх карт (Цитадель Орды / Морозный перевал / Пустоши Некрополя), архитектура TD_THEME и порядок внедрения |
 
 ## Ключевые механизмы (не трогать без нужды)
 
