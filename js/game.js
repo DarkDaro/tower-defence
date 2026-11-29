@@ -126,7 +126,10 @@
             // Признак десктопного позиционирования — position:fixed (портрет-поток
             // переопределяет в static, там доска в потоке и резерва не нужно).
             const mbEl = document.getElementById('multiboard');
-            const mbW = (mbEl && getComputedStyle(mbEl).position === 'fixed') ? mbEl.offsetWidth + 12 : 0;
+            // резерв под доску + 24: 12 — зазор поле↔доска, ещё 12 — страховка на
+            // рассинхрон ширины доски между расчётом scale и фактическим рендером
+            // (на 1920x1200 без него канва дотягивалась до доски впритык, gapMB=-5)
+            const mbW = (mbEl && getComputedStyle(mbEl).position === 'fixed') ? mbEl.offsetWidth + 24 : 0;
             const wrap = document.getElementById('game-wrapper');
             if (mbW) {
                 wrap.style.marginLeft = '10px'; wrap.style.marginRight = 'auto'; // поле прижато влево, доска — в правом резерве
@@ -159,6 +162,16 @@
                     canvasBox.style.marginTop = `${topH ? topH + 14 : 0}px`;
                     canvasBox.style.marginBottom = `${botH ? botH + 14 : 0}px`;
                 }
+                // прижатие по горизонтали: раньше ширина wrapper равнялась канве
+                // (body-центрирование сжимало его), теперь wrapper — вся ширина
+                // окна и центрует канву по центру — она залезала под мультиборд
+                // справа. С доской — прижим влево (доска в правом резерве), без —
+                // как раньше, по центру. Центруется .canvas-container (родитель
+                // клипа) — маргины ставим ему, flex-авто-маргины сильнее
+                // align-items:center.
+                const contBox = canvasBox.parentElement;
+                if (mbW) { contBox.style.marginLeft = '10px'; contBox.style.marginRight = 'auto'; }
+                else { contBox.style.marginLeft = ''; contBox.style.marginRight = ''; }
             } else if (portraitFlow) {
                 // портрет-поток: колонка панель/поле/мультиборд/панель. Поле — cover по высоте
                 // клипа: прежнее «contain» схлопывало контейнер по ширине мультиборда
@@ -332,11 +345,21 @@
             const ro = new ResizeObserver(() => {
                 if (roQueued) return;
                 roQueued = true;
-                requestAnimationFrame(() => { roQueued = false; resize(); });
+                // setTimeout, а не rAF: rAF не тикает в фоновой вкладке/странице —
+                // панель меняла размер, а resize зависал с промежуточными высотами
+                // (поле заезжало под панели, пока вкладку не покажут)
+                setTimeout(() => { roQueued = false; resize(); }, 0);
             });
             const tb = document.getElementById('top-bar'), bb = document.getElementById('bottom-bar');
             if (tb) ro.observe(tb);
             if (bb) ro.observe(bb);
+        }
+        // страховка сходимости: на старте шрифты/кнопки/RO меняют панели рывками,
+        // гонки между ними изредка оставляли resize с промежуточными высотами —
+        // первые 3с дотягиваем раскладку таймером (12 дешёвых вызовов)
+        {
+            const settleTimer = setInterval(resize, 250);
+            setTimeout(() => clearInterval(settleTimer), 3000);
         }
 
         // ---------- GAME STATE ----------
