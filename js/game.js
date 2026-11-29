@@ -2508,7 +2508,8 @@
             });
             // модификаторы-погода: ночь и туман
             const activeMod = getWaveMod(waveNum + (waveActive ? 1 : 0));
-            if (activeMod && (activeMod.id === 'night' || activeMod.id === 'fog')) {
+            // погода-моды: ночь и туман; TD_MAP.fog.always — постоянный туман темы (necro)
+            if ((activeMod && (activeMod.id === 'night' || activeMod.id === 'fog')) || TD_MAP.fog.always) {
                 if (activeMod.id === 'night') {
                     ctx.fillStyle = 'rgba(8,8,35,0.5)';
                     ctx.fillRect(0, 0, VW, VH);
@@ -2539,7 +2540,7 @@
                     ctx.beginPath(); ctx.arc(end.x, end.y, 140, 0, 2*Math.PI); ctx.fill();
                     ctx.restore();
                 }
-                if (activeMod.id === 'fog') {
+                if ((activeMod && activeMod.id === 'fog') || TD_MAP.fog.always) {
                     fogBanks.forEach(f => {
                         const a = 0.10 + 0.05 * Math.sin(f.ph);
                         const g = ctx.createRadialGradient(f.x, f.y, f.r*0.2, f.x, f.y, f.r);

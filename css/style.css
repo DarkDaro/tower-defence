@@ -830,3 +830,37 @@ body.portrait-flow #selected-info { min-width: 0; }
 .map-select { display: flex; gap: 8px; flex-wrap: wrap; }
 .map-btn { font-size: 13px; padding: 5px 10px; }
 .map-btn.active { border-color: var(--accent); box-shadow: 0 0 12px var(--accent), inset 0 0 8px rgba(var(--danger-rgb), 0.25); color: var(--white); }
+
+/* --- UI-темы зимы/некро (этап D/E, DESIGN.md §8): переопределение токенов --- */
+:root[data-theme="winter"] {
+    --bg: #0b1118; --bg-glow: #131c28;
+    --wrapper-a: #16202c; --wrapper-b: #0e1620; --wrapper-c: #131c28;
+    --border-strong: #4a7a9c; --border-mid: #6a9cc0;
+    --accent: #66ccff;
+    --bar-a: #1a2836; --bar-b: #101a26;
+    --panel-a: #1a2836; --panel-b: #101a26; --panel-c: #0c141e;
+    --btn-a: #24405a; --btn-b: #16283a; --btn-border: #4a7a9c; --btn-text: #d4e8fa;
+    --btn-hover-a: #2e5070; --btn-hover-b: #1c344a; --btn-hover-border: #88ccff;
+    --tbtn-a: #16283a; --tbtn-border: #2a4058;
+    --glow-rgb: 102,204,255; --glow-peak-rgb: 130,220,255;
+    --danger-rgb: 102,204,255; --hover-glow-rgb: 100,180,240;
+    --border-mid-rgb: 106,156,192; --btn-light-rgb: 160,210,250;
+    --canvas-a: #1a2430; --canvas-b: #0a0e14; --canvas-frame-bg: #141c28;
+    --text-bright: #d4e8fa; --text-dim: #a8c4dc;
+}
+:root[data-theme="necro"] {
+    --bg: #070d08; --bg-glow: #0d150e;
+    --wrapper-a: #101a12; --wrapper-b: #090f0b; --wrapper-c: #0d150e;
+    --border-strong: #3a6a42; --border-mid: #5a8a62;
+    --accent: #7acc66;
+    --bar-a: #121c14; --bar-b: #0a120c;
+    --panel-a: #121c14; --panel-b: #0a120c; --panel-c: #081009;
+    --btn-a: #1e3222; --btn-b: #12201a; --btn-border: #3a6a42; --btn-text: #d4eed4;
+    --btn-hover-a: #2a4a32; --btn-hover-b: #1a2e24; --btn-hover-border: #98e886;
+    --tbtn-a: #12201a; --tbtn-border: #243828;
+    --glow-rgb: 122,204,102; --glow-peak-rgb: 140,230,120;
+    --danger-rgb: 122,204,102; --hover-glow-rgb: 110,190,100;
+    --border-mid-rgb: 90,138,98; --btn-light-rgb: 180,240,170;
+    --canvas-a: #101812; --canvas-b: #060a07; --canvas-frame-bg: #0c120d;
+    --text-bright: #d4eed4; --text-dim: #a8c8a8;
+}
