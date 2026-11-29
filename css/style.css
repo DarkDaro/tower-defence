@@ -555,6 +555,15 @@
 /* Панели больше не сжимают поле — они полупрозрачные и лежат поверх канвы. */
 #game-wrapper { padding: 4px; }
 .canvas-container { margin: 0; }
+/* загрузочный скелет: панельный текст переодевается свопом шрифтов — до
+   готовности (класс снимает game.js, таймаут-гонка 2.5с) панели скрыты,
+   снятие проявляется плавно; visibility нужен, чтобы невидимые панели
+   не ловили клики */
+#top-bar, #bottom-bar, #multiboard { transition: opacity 0.18s ease; }
+body.booting #top-bar, body.booting #bottom-bar, body.booting #multiboard {
+    opacity: 0;
+    visibility: hidden;
+}
 #top-bar {
     position: absolute;
     /* env(): вырез камеры/чёлка в фуллскрине — кнопки не должны прятаться под ними */

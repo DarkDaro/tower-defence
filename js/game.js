@@ -336,6 +336,33 @@
         // Пересчёт после первого кадра и после свопов шрифтов — раскладка сходится сама.
         requestAnimationFrame(resize);
         if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => resize());
+        // загрузочный скелет: своп шрифтов в первую секунду переодевает панельный
+        // текст на глазах (скачок раскладки виден пользователю). Панели скрыты
+        // классом .booting до готовности шрифтов ИЛИ 2.5с (гонка: шрифты могли
+        // не загрузиться — не прячем игру навсегда). Снятие — с плавным проявлением
+        // и resize: панель-высоты к этому моменту финальные.
+        {
+            let bootDone = false;
+            const unboot = () => {
+                if (bootDone) return;
+                bootDone = true;
+                document.body.classList.remove('booting');
+                resize();
+            };
+            document.body.classList.add('booting');
+            // fonts.ready и fonts.check ненадёжны (ready резолвится до старта
+            // lazy-загрузок, check считает unloaded шрифт доступным), а до
+            // первого использования FontFace вообще 'unloaded'. Форсируем
+            // загрузку всех семейств fonts.load() и ждём промис — таймаут-гонка
+            // 2.5с: шрифты могли не загрузиться — не прячем игру навсегда.
+            const families = ['16px "Cormorant"', '16px "Cormorant Unicase"',
+                '16px "Grenze Gotisch"', '16px "Ruslan Display"'];
+            if (document.fonts && document.fonts.load) {
+                Promise.all(families.map(q => document.fonts.load(q, 'Орда 123').catch(() => {})))
+                    .then(unboot);
+            }
+            setTimeout(unboot, 2500);
+        }
         // панели дорастают и после fonts.ready: игра доливает текст в кнопки/статы
         // (номера HP, «Авто-волна», объём) и бары на узких десктопах переносятся на
         // новые ряды. Единый наблюдатель: высота хрома всегда актуальна и десктопным
