@@ -466,6 +466,11 @@
         // банки тумана для модификатора "Туман"
         const fogBanks = [];
         for (let i=0; i<TD_MAP.fog.count; i++) fogBanks.push({ x: Math.random()*VW, y: Math.random()*VH, r: TD_MAP.fog.rMin+Math.random()*TD_MAP.fog.rVar, vx: (Math.random()-0.5)*TD_MAP.fog.vxMax, vy: (Math.random()-0.5)*TD_MAP.fog.vyMax, ph: Math.random()*Math.PI*2 });
+        // постоянный снегопад темы winter (DESIGN.md §8): отдельный массив, не particles —
+        // боевые частицы не вытесняются, PARTICLE_CAP не расходуется
+        const snowflakes = [];
+        if (TD_THEME.weather && TD_THEME.weather.snow)
+            for (let i=0; i<140; i++) snowflakes.push({ x: Math.random()*VW, y: Math.random()*VH, vx: (Math.random()-0.4)*26, vy: 45+Math.random()*75, s: 1.5+Math.random()*2.5 });
 
         // ---------- TOWERS ----------
         const towerDefs = TD_BALANCE.towers;
@@ -1848,7 +1853,15 @@
                 const x = d.col*CELL+CELL/2 + d.ox, y = d.row*CELL+CELL/2 + d.oy;
                 const s = d.s;
                 ctx.save(); ctx.shadowColor='black'; ctx.shadowBlur=6;
-                if (d.type==='tree') { // мёртвое корявое дерево
+                if (d.type==='tree') {
+                    if (TH.treeStyle === 'spruce') { // ель в инее (winter, DESIGN.md §8)
+                        ctx.fillStyle = TH.treeTrunk; ctx.fillRect(x - 1.5*s, y - 6*s, 3*s, 6*s);
+                        ctx.fillStyle = TH.treeLeaves;
+                        for (let tier = 0; tier < 3; tier++) { const tw = (8 - tier*2)*s, ty = y - 4*s - tier*7*s;
+                            ctx.beginPath(); ctx.moveTo(x, ty - 8*s); ctx.lineTo(x + tw, ty); ctx.lineTo(x - tw, ty); ctx.closePath(); ctx.fill(); }
+                        if (TH.treeSnow) { ctx.fillStyle = TH.treeSnow;
+                            ctx.beginPath(); ctx.moveTo(x, y - 20*s); ctx.lineTo(x + 4*s, y - 15*s); ctx.lineTo(x - 4*s, y - 15*s); ctx.closePath(); ctx.fill(); }
+                    } else { // мёртвое корявое дерево
                     const lean = (d.hue - 0.5) * 1.1;
                     ctx.strokeStyle = TH.treeTrunk; ctx.lineCap = 'round';
                     ctx.lineWidth = 5*s;
@@ -1860,7 +1873,7 @@
                     ctx.stroke();
                     ctx.fillStyle = TH.treeLeaves; // редкая тёмная листва
                     ctx.beginPath(); ctx.arc(x + 10*s*lean, y - 16*s, 4.5*s, 0, 2*Math.PI); ctx.fill();
-                } else if (d.type==='bush') { // сухой колючий куст
+                    } } else if (d.type==='bush') { // сухой колючий куст
                     ctx.strokeStyle = TH.bushStroke; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
                     for (let b=0;b<5;b++){ const a = -0.4 - b*0.55 + d.hue; ctx.beginPath(); ctx.moveTo(x, y+2); ctx.lineTo(x + Math.cos(a)*8*s, y + Math.sin(a)*9*s); ctx.stroke(); }
                     ctx.fillStyle = TH.bushFill;
@@ -2480,6 +2493,8 @@
                 else if (ef.type==='spellTint') { const a = ef.timer/ef.maxTimer; ctx.fillStyle=`rgba(${ef.color},${a*0.08})`; ctx.fillRect(0,0,VW,VH); }
             });
             particles.forEach(p => { ctx.fillStyle = p.color; ctx.globalAlpha = p.life*0.9; ctx.fillRect(p.x-2, p.y-2, 4, 4); ctx.globalAlpha=1; });
+            // снег поверх поля, под погодными модами
+            if (TD_THEME.weather && TD_THEME.weather.snow) { ctx.fillStyle = 'rgba(225,238,252,0.8)'; snowflakes.forEach(f => ctx.fillRect(f.x, f.y, f.s, f.s)); }
             floatingTexts.forEach(t => {
                 ctx.font = "bold 16px 'Grenze Gotisch', 'Cormorant', sans-serif"; // локальные шрифты: Cinzel не подключался, канва молча падала в sans-serif
                 ctx.textAlign = 'center';
@@ -2625,6 +2640,7 @@
                 projectiles.forEach(p=>p.update(eDt)); projectiles = projectiles.filter(p=>p.alive);
                 effects = effects.filter(e=>{ e.timer-=eDt; return e.timer>0; });
                 particles = particles.filter(p=>{ p.life-=eDt; p.x+=p.vx*eDt; p.y+=p.vy*eDt; if (p.g) p.vy += p.g*eDt; return p.life>0; });
+                if (TD_THEME.weather && TD_THEME.weather.snow) snowflakes.forEach(f => { f.x += f.vx*eDt; f.y += f.vy*eDt; if (f.y > VH+4) { f.y = -6; f.x = Math.random()*VW; } if (f.x > VW+4) f.x = -4; else if (f.x < -4) f.x = VW+4; });
                 if (particles.length > PARTICLE_CAP) particles.splice(0, particles.length - PARTICLE_CAP); // старые — под нож
                 decals = decals.filter(d=>{ d.timer -= eDt; return d.timer > 0; });
                 floatingTexts = floatingTexts.filter(t => { t.y += t.vy * eDt; t.life -= eDt; return t.life > 0; });
