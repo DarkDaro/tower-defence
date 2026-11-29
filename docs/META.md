@@ -15,10 +15,12 @@ Canvas tower-defence (ванильный JS, без сборки): поле 1792
 | --- | --- |
 | `index.html` | разметка: top-bar, canvas-container (canvas-clip + multiboard), bottom-bar, оверлеи; кэш-версии `?v=` |
 | `js/config.js` | `CFG`: view (DPR, буфер, маргины, coverRatio), sprites, timing |
-| `js/map.js` | `TD_MAP.path` — ЕДИНСТВЕННЫЙ источник геометрии дорожки (движение, рисование, запрет стройки), декор |
+| `js/map.js` | реестр `TD_MAPS`: citadel = `{name, map}` с `TD_MAP.path` — ЕДИНСТВЕННЫЙ источник геометрии дорожки (движение, рисование, запрет стройки), декор; новые карты дописывают в реестр |
+| `js/map_winter.js`, `js/map_necro.js` | карты «Морозный перевал» (серпантин 114, снег) и «Пустоши Некрополя» (спираль 120, усыпальница в центре, fog.always) — добавляются в `TD_MAPS` |
+| `js/theme.js` | реестр `TD_THEMES`: 49 токенов поля на карту (terrain), treeStyle/weather; game.js берёт тему по ключу карты, ставит `dataset.theme` → CSS-тема |
 | `js/balance.js` | `TD_BALANCE`: башни (8), враги/боссы, волны+моды, экономика, способности |
-| `js/game.js` | вся логика: Tower/Enemy/Projectile, спеллы, drawScene, resize/панорама, HUD, сейв, `__TD` (тестовые хуки: build/up/spawn/setGold/setWave/setSpeed/state) |
-| `css/style.css` | слои: базовые панели, «этап 5» (панели absolute поверх поля), портрет-поток, иммерсив, тултипы |
+| `js/game.js` | вся логика: Tower/Enemy/Projectile, спеллы, drawScene (все цвета поля через `TH = TD_THEME.terrain`), resize/панорама, HUD, сейв, выбор карты (localStorage `td_map`), `__TD` (тестовые хуки: build/up/spawn/setGold/setWave/setSpeed/state) |
+| `css/style.css` | слои: базовые панели, «этап 5» (панели absolute поверх поля), портрет-поток, иммерсив, тултипы; **токены в `:root`** + UI-темы `:root[data-theme="winter"/"necro"]` |
 | `assets/sprites/` | PNG towers/enemies/bosses 160×160; `docs/` — dev-log, глоссарий |
 | `docs/DESIGN.md` | **дизайн-система (метафайл)**: палитра/шрифты/геометрия/оформление из кода + план тем и трёх карт (Цитадель Орды / Морозный перевал / Пустоши Некрополя), архитектура TD_THEME и порядок внедрения |
 
@@ -53,6 +55,10 @@ Canvas tower-defence (ванильный JS, без сборки): поле 1792
 | `flow_check.py` | падение потока: frames растут при активной игре, console.error/onerror после патча пусты |
 | `infinite_loop_check.py` | вечные циклы: eval-таймауты 15с (спавн-шторм 400, пауза×15, апгрейд-шторм) + инварианты (NaN, потолки массивов) |
 | `render_check.py` | искажения рендера: сэмплы буфера — пустые серии, одноцветная деградация, замёрзшая сцена, заливки |
+| `theme_extract.py` | автоматизация этапа A: выемка hex/rgba из style.css в `:root`-токены, бамп ?v= (идемпотентен) |
+| `theme_terrain_extract.py` | автоматизация этапа B: таблица замен литералов drawScene → `TH.*` + генератор js/theme.js |
+| `gen_map_paths.py` | генератор маршрутов зимы/некро из лег-точек: проверка самопересечений, длина/повороты, печать JS-массива |
+| `css_style_diff.py` | диф computed-style до/после CSS-рефактора (--save до, --compare после) |
 
 Написаны 2026-11-29, прогон — следующая сессия (дисциплина: скрипты не запускались, при первом прогоне снять базу и, если FAIL, разбирать причину до правки игры).
 
