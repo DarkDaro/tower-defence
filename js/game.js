@@ -1785,6 +1785,7 @@
 
         // Отрисовка
         function drawScene(now) {
+            const TH = TD_THEME.terrain;
             // трансформ = буфер/логика (resize ставит буфер VW*scale*q, а не VW*DPR —
             // старый setTransform(DPR) рисовал 1:1 в маленький буфер и обрезал карту на малых окнах)
             ctx.setTransform(canvas.width / VW, 0, 0, canvas.height / VH, 0, 0);
@@ -1796,24 +1797,24 @@
                 ctx.translate(shakeX, shakeY);
             }
             for (let row=0; row<ROWS; row++) for (let col=0; col<COLS; col++) {
-                ctx.fillStyle = ((col+row)%2===0) ? '#241813' : '#1d120e';
+                ctx.fillStyle = ((col+row)%2===0) ? TH.checker0 : TH.checker1;
                 ctx.fillRect(col*CELL, row*CELL, CELL, CELL);
                 // изнанка клетки — детерминирована координатами, мерцать не может
                 const h = ((col*73856093) ^ (row*19349663)) >>> 0;
                 const v = h % 97;
                 const x0 = col*CELL, y0 = row*CELL;
                 if (v < 22) { // мох
-                    ctx.fillStyle = 'rgba(44,52,28,0.16)';
+                    ctx.fillStyle = TH.moss;
                     ctx.beginPath(); ctx.ellipse(x0 + (h>>3)%40 + 8, y0 + (h>>5)%40 + 8, 10 + (h>>7)%8, 6 + (h>>9)%6, (h%628)/100, 0, 2*Math.PI); ctx.fill();
                 } else if (v < 38) { // проплешина сырой земли
-                    ctx.fillStyle = 'rgba(12,6,4,0.30)';
+                    ctx.fillStyle = TH.patch;
                     ctx.beginPath(); ctx.ellipse(x0 + (h>>3)%40 + 8, y0 + (h>>5)%40 + 8, 12 + (h>>7)%7, 8 + (h>>9)%5, (h%628)/100, 0, 2*Math.PI); ctx.fill();
                 } else if (v < 50) { // трещины
-                    ctx.strokeStyle = 'rgba(8,4,3,0.35)'; ctx.lineWidth = 1;
+                    ctx.strokeStyle = TH.crack; ctx.lineWidth = 1;
                     const cx = x0 + 12 + (h>>3)%32, cy = y0 + 10 + (h>>5)%32;
                     ctx.beginPath(); ctx.moveTo(cx - 10, cy - 4); ctx.lineTo(cx, cy); ctx.lineTo(cx - 2, cy + 8); ctx.moveTo(cx, cy); ctx.lineTo(cx + 11, cy + 2); ctx.stroke();
                 } else if (v < 62) { // камешки
-                    ctx.fillStyle = 'rgba(58,48,42,0.5)';
+                    ctx.fillStyle = TH.pebble;
                     for (let k=0;k<3;k++){ const px = x0 + 6 + ((h>>(k*5))%44), py = y0 + 6 + ((h>>(k*5+2))%44); ctx.beginPath(); ctx.ellipse(px, py, 1.6, 1.1, 0, 0, 2*Math.PI); ctx.fill(); }
                 }
             }
@@ -1823,7 +1824,7 @@
                 ctx.save(); ctx.shadowColor='black'; ctx.shadowBlur=6;
                 if (d.type==='tree') { // мёртвое корявое дерево
                     const lean = (d.hue - 0.5) * 1.1;
-                    ctx.strokeStyle = '#241610'; ctx.lineCap = 'round';
+                    ctx.strokeStyle = TH.treeTrunk; ctx.lineCap = 'round';
                     ctx.lineWidth = 5*s;
                     ctx.beginPath(); ctx.moveTo(x, y+3); ctx.quadraticCurveTo(x + 6*s*lean, y - 8*s, x + 10*s*lean, y - 15*s); ctx.stroke();
                     ctx.lineWidth = 2*s;
@@ -1831,50 +1832,50 @@
                     ctx.moveTo(x + 5*s*lean, y - 8*s); ctx.lineTo(x + (12+4*d.hue)*s, y - 15*s);
                     ctx.moveTo(x + 4*s*lean, y - 11*s); ctx.lineTo(x - (8+3*d.hue)*s, y - 18*s);
                     ctx.stroke();
-                    ctx.fillStyle = 'rgba(30,38,22,0.9)'; // редкая тёмная листва
+                    ctx.fillStyle = TH.treeLeaves; // редкая тёмная листва
                     ctx.beginPath(); ctx.arc(x + 10*s*lean, y - 16*s, 4.5*s, 0, 2*Math.PI); ctx.fill();
                 } else if (d.type==='bush') { // сухой колючий куст
-                    ctx.strokeStyle = '#2a2416'; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+                    ctx.strokeStyle = TH.bushStroke; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
                     for (let b=0;b<5;b++){ const a = -0.4 - b*0.55 + d.hue; ctx.beginPath(); ctx.moveTo(x, y+2); ctx.lineTo(x + Math.cos(a)*8*s, y + Math.sin(a)*9*s); ctx.stroke(); }
-                    ctx.fillStyle = 'rgba(34,38,22,0.85)';
+                    ctx.fillStyle = TH.bushFill;
                     ctx.beginPath(); ctx.ellipse(x, y, 6*s, 4*s, 0, 0, 2*Math.PI); ctx.fill();
                 } else if (d.type==='rock') {
-                    ctx.fillStyle='#2c2626';
+                    ctx.fillStyle=TH.rock;
                     ctx.beginPath(); ctx.ellipse(x, y+2, 8*s, 6*s, d.hue, 0, 2*Math.PI); ctx.fill();
-                    ctx.fillStyle='rgba(15,10,8,0.6)';
+                    ctx.fillStyle=TH.rockShade;
                     ctx.beginPath(); ctx.ellipse(x+2.5*s, y+3.5, 5*s, 3.5*s, d.hue, 0, 2*Math.PI); ctx.fill();
-                    ctx.fillStyle='rgba(46,58,30,0.35)'; // мох на камне
+                    ctx.fillStyle=TH.rockMoss; // мох на камне
                     ctx.beginPath(); ctx.ellipse(x-3*s, y-1, 3.2*s, 2*s, d.hue, 0, 2*Math.PI); ctx.fill();
                 } else if (d.type==='grave') { // покосившееся надгробие
                     ctx.translate(x, y); ctx.rotate((d.hue-0.5)*0.16);
-                    ctx.fillStyle='rgba(14,8,6,0.5)'; // холмик
+                    ctx.fillStyle=TH.graveHill; // холмик
                     ctx.beginPath(); ctx.ellipse(0, 5, 10*s, 3.5*s, 0, 0, 2*Math.PI); ctx.fill();
-                    ctx.fillStyle='#3b3b41';
+                    ctx.fillStyle=TH.grave;
                     ctx.beginPath(); ctx.moveTo(-5*s, 5); ctx.lineTo(-5*s, -7*s); ctx.arc(0, -7*s, 5*s, Math.PI, 0); ctx.lineTo(5*s, 5); ctx.closePath(); ctx.fill();
-                    ctx.fillStyle='rgba(10,10,12,0.55)'; // тень грани
+                    ctx.fillStyle=TH.graveShade; // тень грани
                     ctx.fillRect(3*s, -10*s, 2.5*s, 15*s);
-                    ctx.strokeStyle='rgba(16,14,16,0.9)'; ctx.lineWidth=1.4; // выгравированный крест
+                    ctx.strokeStyle=TH.graveLine; ctx.lineWidth=1.4; // выгравированный крест
                     ctx.beginPath(); ctx.moveTo(0, -10*s); ctx.lineTo(0, -3*s); ctx.moveTo(-2*s, -8*s); ctx.lineTo(2*s, -8*s); ctx.stroke();
                 } else if (d.type==='spike') { // чёрный обелиск с тусклой руной
                     ctx.translate(x, y); ctx.rotate((d.hue-0.5)*0.2);
-                    ctx.fillStyle='#161014';
+                    ctx.fillStyle=TH.spike;
                     ctx.beginPath(); ctx.moveTo(0, -16*s); ctx.lineTo(4*s, 4); ctx.lineTo(-4*s, 4); ctx.closePath(); ctx.fill();
-                    ctx.fillStyle='rgba(70,58,64,0.5)';
+                    ctx.fillStyle=TH.spikeFace;
                     ctx.beginPath(); ctx.moveTo(0, -16*s); ctx.lineTo(1.2*s, 3); ctx.lineTo(-1*s, 3); ctx.closePath(); ctx.fill();
-                    ctx.strokeStyle = `rgba(140,40,36,${0.35 + 0.25*Math.sin(now*0.003 + d.hue*9)})`;
+                    ctx.strokeStyle = `rgba(${TH.spikeRune},${0.35 + 0.25*Math.sin(now*0.003 + d.hue*9)})`;
                     ctx.lineWidth = 1.2;
                     ctx.beginPath(); ctx.moveTo(-1.5*s, -6*s); ctx.lineTo(1.5*s, -4*s); ctx.moveTo(0, -8*s); ctx.lineTo(0, -2*s); ctx.stroke();
                 } else { // череп и кости, полузанесённые землёй
                     const sx = x + 2*s, sy = y - 2*s;
-                    ctx.strokeStyle='#8f867a'; ctx.lineWidth=1.8*s; ctx.lineCap='round';
+                    ctx.strokeStyle=TH.bone2; ctx.lineWidth=1.8*s; ctx.lineCap='round';
                     ctx.beginPath(); ctx.moveTo(sx-8*s, sy+4*s); ctx.lineTo(sx+1*s, sy+1*s);
                     ctx.moveTo(sx-6*s, sy-2*s); ctx.lineTo(sx+8*s, sy+3*s); ctx.stroke();
-                    ctx.fillStyle='#a89e8c';
+                    ctx.fillStyle=TH.bone;
                     ctx.beginPath(); ctx.arc(sx+3*s, sy-3*s, 3.8*s, 0, 2*Math.PI); ctx.fill();
                     ctx.fillRect(sx, sy-2*s, 6.4*s, 3*s);
-                    ctx.fillStyle='#2a221c';
+                    ctx.fillStyle=TH.boneEye;
                     ctx.fillRect(sx+1.4*s, sy-4*s, 1.4*s, 1.6*s); ctx.fillRect(sx+4.2*s, sy-4*s, 1.4*s, 1.6*s);
-                    ctx.fillStyle='rgba(20,12,8,0.55)'; // занесло землёй
+                    ctx.fillStyle=TH.boneFill; // занесло землёй
                     ctx.beginPath(); ctx.ellipse(x, y+4*s, 9*s, 2.6*s, 0, 0, 2*Math.PI); ctx.fill();
                 }
                 ctx.restore();
@@ -1883,9 +1884,9 @@
             decals.forEach(d => {
                 const a = Math.min(1, d.timer / d.maxTimer * 1.5) * 0.75;
                 ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.rot);
-                ctx.fillStyle = `rgba(58,10,10,${a})`;
+                ctx.fillStyle = `rgba(${TH.blood},${a})`;
                 ctx.beginPath(); ctx.ellipse(0, 0, d.r, d.r*0.62, 0, 0, 2*Math.PI); ctx.fill();
-                ctx.fillStyle = `rgba(38,6,6,${a})`;
+                ctx.fillStyle = `rgba(${TH.bloodDark},${a})`;
                 for (let i=0;i<4;i++){ const an = d.seed*6 + i*1.7; ctx.beginPath(); ctx.ellipse(Math.cos(an)*d.r*0.9, Math.sin(an)*d.r*0.5, d.r*0.32, d.r*0.2, an, 0, 2*Math.PI); ctx.fill(); }
                 ctx.restore();
             });
@@ -1898,28 +1899,28 @@
                 ctx.fillStyle = 'rgba(0,0,0,0.35)';
                 ctx.beginPath(); ctx.ellipse(t.x + 3, t.y + 2, 7, 3, 0, 0, 2*Math.PI); ctx.fill();
                 // деревянный столб
-                ctx.fillStyle = '#4a3018'; ctx.fillRect(t.x - 2.5, fy, 5, t.h);
-                ctx.fillStyle = '#2e1c0c'; ctx.fillRect(t.x + 0.5, fy, 2, t.h);
+                ctx.fillStyle = TH.torchPole; ctx.fillRect(t.x - 2.5, fy, 5, t.h);
+                ctx.fillStyle = TH.torchPoleDark; ctx.fillRect(t.x + 0.5, fy, 2, t.h);
                 // металлическая чаша
-                ctx.fillStyle = '#5a4a3a';
+                ctx.fillStyle = TH.torchBowl;
                 ctx.beginPath(); ctx.ellipse(t.x, fy, 9, 4.5, 0, 0, 2*Math.PI); ctx.fill();
-                ctx.fillStyle = '#6a5a4a';
+                ctx.fillStyle = TH.torchBowl2;
                 ctx.beginPath(); ctx.ellipse(t.x, fy - 2, 8, 3.5, 0, 0, 2*Math.PI); ctx.fill();
                 // пламя (день — скромное, ночью разгорается в блоке света ниже)
                 const fr = 6 * flicker;
                 const fg = ctx.createRadialGradient(t.x + sway, fy - 8, 1, t.x + sway, fy - 8, fr*2.4);
-                fg.addColorStop(0, 'rgba(255,240,180,0.95)');
-                fg.addColorStop(0.45, 'rgba(255,150,40,0.85)');
-                fg.addColorStop(1, 'rgba(255,80,0,0)');
+                fg.addColorStop(0, TH.flameCore);
+                fg.addColorStop(0.45, TH.flameMid);
+                fg.addColorStop(1, TH.flameEdge);
                 ctx.fillStyle = fg;
                 ctx.beginPath(); ctx.arc(t.x + sway, fy - 8, fr*2.4, 0, 2*Math.PI); ctx.fill();
-                ctx.fillStyle = `rgba(255,220,120,${0.85*flicker})`;
+                ctx.fillStyle = `rgba(${TH.flameGlow},${0.85*flicker})`;
                 ctx.beginPath(); ctx.arc(t.x + sway*0.6, fy - 7, fr*0.55, 0, 2*Math.PI); ctx.fill();
                 // искры
-                if (Math.random() < 0.06) particles.push({x: t.x + sway, y: fy - 10, vx: (Math.random()-0.5)*14, vy: -26 - Math.random()*20, life: 0.7 + Math.random()*0.5, color: 'rgba(255,180,80,0.9)'});
+                if (Math.random() < 0.06) particles.push({x: t.x + sway, y: fy - 10, vx: (Math.random()-0.5)*14, vy: -26 - Math.random()*20, life: 0.7 + Math.random()*0.5, color: TH.spark});
             });
-            pathSet.forEach(c => { const [col,row] = c.split(',').map(Number); ctx.fillStyle='#5a3a2a'; ctx.fillRect(col*CELL+2, row*CELL+2, CELL-4, CELL-4); ctx.fillStyle='#3a2218'; ctx.fillRect(col*CELL+4, row*CELL+4, CELL-8, CELL-8); });
-            ctx.strokeStyle='#ff9966'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(pathPoints[0].x, pathPoints[0].y); for (let i=1;i<pathPoints.length;i++) ctx.lineTo(pathPoints[i].x, pathPoints[i].y); ctx.stroke();
+            pathSet.forEach(c => { const [col,row] = c.split(',').map(Number); ctx.fillStyle=TH.road0; ctx.fillRect(col*CELL+2, row*CELL+2, CELL-4, CELL-4); ctx.fillStyle=TH.road1; ctx.fillRect(col*CELL+4, row*CELL+4, CELL-8, CELL-8); });
+            ctx.strokeStyle=TH.roadLine; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(pathPoints[0].x, pathPoints[0].y); for (let i=1;i<pathPoints.length;i++) ctx.lineTo(pathPoints[i].x, pathPoints[i].y); ctx.stroke();
             const end = pathPoints[pathPoints.length-1];
             const prev = pathPoints[pathPoints.length-2];
             const gateAng = Math.atan2(end.y-prev.y, end.x-prev.x);
@@ -1927,18 +1928,18 @@
             ctx.save();
             ctx.translate(end.x, end.y); ctx.rotate(gateAng);
             // каменные врата
-            ctx.fillStyle='#4a3a3a';
+            ctx.fillStyle=TH.gateStone0;
             ctx.fillRect(-10, -26, 12, 52);
-            ctx.fillStyle='#5c4848';
+            ctx.fillStyle=TH.gateStone1;
             ctx.fillRect(-12, -30, 16, 8); ctx.fillRect(-12, 22, 16, 8);
             // вьющийся тёмный портал
             const grad = ctx.createRadialGradient(0, 0, 2, 0, 0, 22);
-            grad.addColorStop(0, `rgba(120,20,160,${0.75 + portalPulse*0.25})`);
-            grad.addColorStop(0.6, `rgba(70,10,110,${0.5 + portalPulse*0.2})`);
-            grad.addColorStop(1, 'rgba(30,0,50,0)');
+            grad.addColorStop(0, `rgba(${TH.gatePortal},${0.75 + portalPulse*0.25})`);
+            grad.addColorStop(0.6, `rgba(${TH.gatePortal2},${0.5 + portalPulse*0.2})`);
+            grad.addColorStop(1, TH.gatePortalEdge);
             ctx.fillStyle = grad;
             ctx.beginPath(); ctx.arc(0, 0, 22, 0, 2*Math.PI); ctx.fill();
-            ctx.strokeStyle = `rgba(200,80,255,${0.4 + portalPulse*0.4})`;
+            ctx.strokeStyle = `rgba(${TH.gateRing},${0.4 + portalPulse*0.4})`;
             ctx.lineWidth = 2;
             ctx.beginPath(); ctx.arc(0, 0, 14 + portalPulse*3, 0, 2*Math.PI); ctx.stroke();
             ctx.restore();
@@ -1948,14 +1949,14 @@
             const spawnPulse = 0.5 + 0.5 * Math.sin(now * 0.005);
             ctx.save();
             ctx.translate(st.x, st.y); ctx.rotate(stAng);
-            ctx.fillStyle='#4a3434';
+            ctx.fillStyle=TH.spawnStone0;
             ctx.fillRect(-10, -26, 12, 52);
-            ctx.fillStyle='#5f4343';
+            ctx.fillStyle=TH.spawnStone1;
             ctx.fillRect(-12, -30, 16, 8); ctx.fillRect(-12, 22, 16, 8);
             const gradS = ctx.createRadialGradient(0, 0, 2, 0, 0, 22);
-            gradS.addColorStop(0, `rgba(255,90,40,${0.75 + spawnPulse*0.25})`);
-            gradS.addColorStop(0.6, `rgba(150,30,10,${0.5 + spawnPulse*0.2})`);
-            gradS.addColorStop(1, 'rgba(60,0,0,0)');
+            gradS.addColorStop(0, `rgba(${TH.spawnPortal},${0.75 + spawnPulse*0.25})`);
+            gradS.addColorStop(0.6, `rgba(${TH.spawnPortal2},${0.5 + spawnPulse*0.2})`);
+            gradS.addColorStop(1, TH.spawnPortalEdge);
             ctx.fillStyle = gradS;
             ctx.beginPath(); ctx.arc(0, 0, 22, 0, 2*Math.PI); ctx.fill();
             ctx.strokeStyle = `rgba(255,140,80,${0.4 + spawnPulse*0.4})`;
