@@ -855,3 +855,26 @@ document.fonts.load — канва сама не грузит шрифты, а �
   цитадели не видны зиме/некро и восстанавливаются на возврате.
 - Остаток: render_check/viewport_sweep/wave_run по каждой карте (обязательство
   §8 DESIGN), изъяны изнанки зимы/некро (техдолг №6).
+
+### 2026-11-29 (6) — полный регресс по трём картам: приёмка §8 DESIGN закрыта, баг некро-погоды
+
+Мотивация: обязательство приёмки каждой карты (DESIGN §8) — smoke/render_check/
+viewport_sweep/wave_run на каждой карте. Скрипты проверки получили аргумент
+карты (smoke_check/viewport_sweep — позиционный, render_check/wave_run — --map;
+последние читают TD_MAPS через localStorage td_map + reload).
+
+- БАГ (найден smoke_check×necro, первый реальный прогон): drawScene падал
+  `Cannot read properties of null (reading 'id')` — `TD_MAP.fog.always` открывал
+  погодный блок при activeMod=null (нет мода у волны), а внутри был безгвардный
+  `activeMod.id === 'night'`. Фикс: `if (activeMod && activeMod.id === 'night')`;
+  fog-ветка уже была гвардена. ?v=20261129g, smoke ×3 зелёный.
+- render_check/wave_run: ev_json ломался о тройное кодирование кавычек
+  (двойной JSON.stringify + слой печати agent-browser) — цикл снятия слоёв до
+  dict/list. Первый прогон render_check в истории прошёл чисто.
+- Результаты ×3: render_check — поле живое, пустых серий/заливок/заморозок нет;
+  viewport_sweep — некро/зима без замечаний (цитадель: 2 заведомых cover-предупр.);
+  path_check — 0 сходов; wave_run голым стартом (8 волн, x3): у всех трёх карт
+  волна 1 −8 жизней, поражение на волне 2 (citadel 32с / winter 36с / necro 38с
+  — время растёт с длиной пути) — база записана в balance.md §6.
+- Доки: META (таблица проверок + статусы, дорожная карта), DESIGN (остаток →
+  выполнено), balance.md (база голого старта ×3).

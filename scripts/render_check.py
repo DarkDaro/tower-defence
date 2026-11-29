@@ -55,16 +55,22 @@ def ev(js, timeout=30):
 
 
 def ev_json(js, timeout=30):
+    # слои кавычек: js может сам содержать JSON.stringify + слой печати agent-browser —
+    # снимаем слои, пока не доберёмся до dict/list (иначе json.loads строкового
+    # литерала возвращает ту же строку)
     out = ev("JSON.stringify(" + js + ")", timeout).strip()
-    if out.startswith('"'):
-        out = json.loads(out)
-    try:
-        return json.loads(out)
-    except ValueError:
-        m = re.search(r"\{.*\}", out, re.S)
-        if not m:
-            raise RuntimeError("нет JSON: " + out[:300])
-        return json.loads(m.group(0))
+    for _ in range(4):
+        try:
+            v = json.loads(out)
+        except ValueError:
+            m = re.search(r"\{.*\}", out, re.S) or re.search(r"\[.*\]", out, re.S)
+            if not m:
+                raise RuntimeError("нет JSON: " + out[:300])
+            v = json.loads(m.group(0))
+        if isinstance(v, (dict, list)):
+            return v
+        out = v
+    raise RuntimeError("ev_json: не добрались до dict/list: " + str(out)[:200])
 
 
 def analyze(img):
@@ -90,11 +96,14 @@ def diff(a, b):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--map", default="citadel", help="ключ карты из TD_MAPS (citadel/winter/necro)")
     ap.add_argument("--samples", type=int, default=12)
     ap.add_argument("--interval", type=float, default=0.7)
     ap.add_argument("--speed", type=int, default=3)
     args = ap.parse_args()
 
+    ev("localStorage.setItem('td_map', %s); location.reload();" % json.dumps(args.map))
+    time.sleep(2.5)
     ev("__TD.setSpeed(%d)" % args.speed)
     ev("document.getElementById('start-wave-btn').click()")
     time.sleep(2)
@@ -114,7 +123,7 @@ def main():
         metas.append(analyze(img))
         time.sleep(args.interval)
 
-    print("буфер: %dx%d | сэмплов: %d" % (bufinfo[0], bufinfo[1], len(imgs)))
+    print("карта: %s | буфер: %dx%d | сэмплов: %d" % (args.map, bufinfo[0], bufinfo[1], len(imgs)))
     fail = False
     empty_run, max_empty_run = 0, 0
     for i, m in enumerate(metas):

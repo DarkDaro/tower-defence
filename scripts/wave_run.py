@@ -35,18 +35,21 @@ def ev(js, timeout=60):
 
 
 def ev_json(js):
+    # слои кавычек: js может сам содержать JSON.stringify + слой печати agent-browser —
+    # снимаем слои, пока не доберёмся до dict/list
     out = ev("JSON.stringify(" + js + ")").strip()
-    # agent-browser печатает строковый результат как JSON-строку в кавычках:
-    # "{\"a\":1}" — сначала снимаем внешнюю кодировку
-    if out.startswith('"'):
-        out = json.loads(out)
-    try:
-        return json.loads(out)
-    except ValueError:
-        m = re.search(r"\{.*\}", out, re.S)
-        if not m:
-            raise RuntimeError("нет JSON в ответе: " + out[:300])
-        return json.loads(m.group(0))
+    for _ in range(4):
+        try:
+            v = json.loads(out)
+        except ValueError:
+            m = re.search(r"\{.*\}", out, re.S) or re.search(r"\[.*\]", out, re.S)
+            if not m:
+                raise RuntimeError("нет JSON в ответе: " + out[:300])
+            v = json.loads(m.group(0))
+        if isinstance(v, (dict, list)):
+            return v
+        out = v
+    raise RuntimeError("ev_json: не добрались до dict/list: " + str(out)[:200])
 
 
 def state():
@@ -65,6 +68,7 @@ def apply_step(step, log):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--map", default="citadel", help="ключ карты из TD_MAPS (citadel/winter/necro)")
     ap.add_argument("--waves", type=int, default=8, help="сколько волн играть подряд")
     ap.add_argument("--speed", type=int, default=3, help="игровая скорость x1..x3")
     ap.add_argument("--plan", default="", help="JSON-файл с планом застройки")
@@ -77,12 +81,14 @@ def main():
             for st in json.load(f):
                 steps[int(st["after"])] = st
 
-    # чистый старт: без сейва, без старых настроек
-    ev("localStorage.removeItem('td_save'); localStorage.removeItem('td_hp_numbers'); location.reload();")
+    # чистый старт выбранной карты: без её сейва и настроек (per-карта ключи),
+    # легаси td_save тоже сносим — он мигрирует в цитадель
+    ev("localStorage.removeItem('td_save_%s'); localStorage.removeItem('td_hp_numbers_%s'); localStorage.removeItem('td_save'); localStorage.setItem('td_map', %s); location.reload();"
+       % (args.map, args.map, json.dumps(args.map)))
     time.sleep(3)
     ev("__TD.setSpeed(%d)" % args.speed)
     s = state()
-    print("старт: золото %s, жизни %s, скорость x%s" % (s["gold"], s["lives"], s["speed"]))
+    print("карта %s | старт: золото %s, жизни %s, скорость x%s" % (args.map, s["gold"], s["lives"], s["speed"]))
 
     log = []
     if 0 in steps:

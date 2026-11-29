@@ -2529,7 +2529,7 @@
             const activeMod = getWaveMod(waveNum + (waveActive ? 1 : 0));
             // погода-моды: ночь и туман; TD_MAP.fog.always — постоянный туман темы (necro)
             if ((activeMod && (activeMod.id === 'night' || activeMod.id === 'fog')) || TD_MAP.fog.always) {
-                if (activeMod.id === 'night') {
+                if (activeMod && activeMod.id === 'night') {
                     ctx.fillStyle = 'rgba(8,8,35,0.5)';
                     ctx.fillRect(0, 0, VW, VH);
                     ctx.save();
