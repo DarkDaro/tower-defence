@@ -652,6 +652,34 @@
             }
             return c;
         }
+        // Ледяная корка заморозки — силуэт спрайта, залитый стылоым голубым
+        // (source-atop сохраняет прозрачность), поверх — блики и снежная кайма.
+        // Кэш на изображение-кадр, как у flashSprite
+        const iceCache = new WeakMap();
+        function iceSprite(im) {
+            if (!im || !im.width) return null;
+            let c = iceCache.get(im);
+            if (!c) {
+                c = document.createElement('canvas');
+                c.width = im.width; c.height = im.height;
+                const g = c.getContext('2d');
+                g.drawImage(im, 0, 0);
+                g.globalCompositeOperation = 'source-atop';
+                g.fillStyle = 'rgba(140,200,250,0.62)';
+                g.fillRect(0, 0, c.width, c.height);
+                // светлые блики-грани: детерминированные позиции, «хрусталь»
+                g.globalCompositeOperation = 'source-atop';
+                g.fillStyle = 'rgba(235,250,255,0.85)';
+                const W = c.width, H = c.height;
+                [[0.3, 0.25, 0.1], [0.62, 0.4, -0.14], [0.42, 0.66, 0.08], [0.7, 0.18, 0.1]].forEach(([fx, fy, sl]) => {
+                    g.save(); g.translate(W*fx, H*fy); g.rotate(sl);
+                    g.fillRect(-W*0.02, -1.2, W*0.13, 2.4);
+                    g.restore();
+                });
+                iceCache.set(im, c);
+            }
+            return c;
+        }
         function paintTowerSprite(g, s, key, d) {
             const cx = s/2, baseY = s*0.68;
             // тень
@@ -1327,6 +1355,26 @@
             }
         }
 
+        // Предвычисленный путь молнии: точки основного русла от неба до цели +
+        // 2-3 короткие ветви. Возвращает {pts, brs} — рендер не дрожит между кадрами
+        function boltPath(tx, ty, step, jag) {
+            const pts = [];
+            let cx = tx;
+            for (let y = 0; y < ty; y += step) { cx += (Math.random()-0.5)*jag; pts.push([cx, y]); }
+            pts.push([tx, ty]);
+            const brs = [];
+            const n = 2 + Math.floor(Math.random()*2);
+            for (let b = 0; b < n; b++) {
+                const from = pts[Math.floor(pts.length * (0.25 + Math.random()*0.5))];
+                if (!from) continue;
+                const bp = [[from[0], from[1]]];
+                let bx = from[0], by = from[1];
+                const dir = Math.random() < 0.5 ? -1 : 1;
+                for (let s = 0; s < 3; s++) { bx += dir*(7+Math.random()*10); by += 8+Math.random()*14; bp.push([bx, by]); }
+                brs.push(bp);
+            }
+            return { pts, brs };
+        }
         function castLightning() {
             if (paused || gameOver || victory) return;
             if (lightningCD>0) return;
@@ -1334,18 +1382,22 @@
             if (mana<sp.mana) { playError(); showToast('Нужно ' + sp.mana + ' маны'); return; }
             mana-=sp.mana; lightningCD=sp.cd; playLightning();
             const dmg = Math.floor(sp.dmg * (1 + waveNum * TD_BALANCE.spellDmgGrowth));
-            // Гнев небес: залп ветвящихся молний + вспышка
+            // Гнев небес: залп ветвящихся молний + вспышка. Русло каждого болта и
+            // его ветви предвычислены при касте (boltPath) — линия стабильна между
+            // кадрами, дрожит только мерцание альфы (как chainArc шамана)
             for (let i=0; i<16; i++) { const sx=Math.random()*VW, sy=100+Math.random()*(VH-200);
-                effects.push({type:'lightningStrike', x:sx, y:sy, timer:0.45, maxTimer:0.45, seed:Math.random()*7});
+                effects.push({type:'lightningStrike', x:sx, y:sy, timer:0.45, maxTimer:0.45, ...boltPath(sx, sy, 15, 26)});
                 effects.push({type:'strikeGlow', x:sx, y:sy, timer:0.55, maxTimer:0.55});
             }
+            screenShake = Math.max(screenShake, 0.4);
             effects.push({type:'spellTint', color:'255,255,180', timer:0.14, maxTimer:0.14});
             effects.push({type:'spellTint', color:'255,255,100', timer:0.55, maxTimer:0.55});
             enemies.forEach(e=>{
                 if(e.alive && !e.invisible) {
                     e.takeDamage(dmg, 'lightning');
-                    effects.push({type:'lightningBolt', x:e.x, y:e.y, timer:0.35, maxTimer:0.35, seed:Math.random()*7});
-                    for (let i=0;i<10;i++) { const a=Math.random()*Math.PI*2, s=60+Math.random()*90; particles.push({x:e.x, y:e.y, vx:Math.cos(a)*s, vy:Math.sin(a)*s, life:0.5+Math.random()*0.4, color:'#ffdd00'}); }
+                    effects.push({type:'lightningBolt', x:e.x, y:e.y, timer:0.35, maxTimer:0.35, ...boltPath(e.x, e.y, 10, 22)});
+                    effects.push({type:'boltImpact', x:e.x, y:e.y, timer:0.3, maxTimer:0.3});
+                    for (let i=0;i<14;i++) { const a=Math.random()*Math.PI*2, s=70+Math.random()*110; particles.push({x:e.x, y:e.y, vx:Math.cos(a)*s, vy:Math.sin(a)*s, life:0.5+Math.random()*0.45, color:Math.random()<0.6?'#ffdd00':'#ff8822'}); }
                 }
             });
             for (let i=0; i<35; i++) particles.push({x:Math.random()*VW, y:0, vx:0, vy:100+Math.random()*140, life:1.0+Math.random()*0.5, color:'#ffcc44'});
@@ -1357,12 +1409,12 @@
             if (mana<sp.mana) { playError(); showToast('Нужно ' + sp.mana + ' маны'); return; }
             mana-=sp.mana; frostCD=sp.cd; playFrost();
             const dmg = Math.floor(sp.dmg * (1 + waveNum * TD_BALANCE.spellDmgGrowth));
-            effects.push({type:'frostSpread', x:VW/2, y:VH/2, maxRadius:1150, timer:1.1, maxTimer:1.1});
+            effects.push({type:'frostSpread', x:VW/2, y:VH/2, maxRadius:1150, timer:1.1, maxTimer:1.1, rays: 16, seed: Math.random()*10});
             effects.push({type:'spellTint', color:'150,210,255', timer:0.7, maxTimer:0.7});
-            // осколки льда с неба + морозные пятна
-            for (let i=0; i<14; i++) effects.push({type:'iceShard', x:Math.random()*VW, y:-40-Math.random()*200, vx:60+Math.random()*80, vy:520+Math.random()*160, rot:Math.random()*2-1, timer:1.4, maxTimer:1.4});
+            // осколки льда с неба + морозные пятна (осколки вращаются и вспыхивают)
+            for (let i=0; i<14; i++) effects.push({type:'iceShard', x:Math.random()*VW, y:-40-Math.random()*200, vx:60+Math.random()*80, vy:520+Math.random()*160, rot:Math.random()*2-1, rotSpd:Math.random()*4-2, timer:1.4, maxTimer:1.4});
             effects.push({type:'frostEdge', timer:2.2, maxTimer:2.2});
-            for (let i=0; i<10; i++) effects.push({type:'frostPatch', x:Math.random()*VW, y:Math.random()*VH, r:50+Math.random()*70, timer:4, maxTimer:4});
+            for (let i=0; i<10; i++) effects.push({type:'frostPatch', x:Math.random()*VW, y:Math.random()*VH, r:50+Math.random()*70, timer:4, maxTimer:4, seed:Math.random()*10});
             enemies.forEach(e=>{ if(e.alive && !e.invisible) { e.applySlow(sp.slowFactor, sp.slowDur); e.applyFreeze(sp.freeze); e.takeDamage(dmg, 'ice');
                 effects.push({type:'frostRing', x:e.x, y:e.y, maxRadius:60, timer:0.6, maxTimer:0.6});
                 for (let i=0;i<8;i++) { const a=Math.random()*Math.PI*2, s=40+Math.random()*60; particles.push({x:e.x, y:e.y, vx:Math.cos(a)*s, vy:Math.sin(a)*s, life:0.9, color:'#aaddff'}); }
@@ -1376,10 +1428,13 @@
             if (mana<sp.mana) { playError(); showToast('Нужно ' + sp.mana + ' маны'); return; }
             mana-=sp.mana; fireRainCD=sp.cd; playFire();
             const dmg = Math.floor(sp.dmg * (1 + waveNum * TD_BALANCE.spellDmgGrowth));
-            // Метеоритный дождь: больше снарядов + выжженная земля
-            for (let i=0; i<30; i++) effects.push({type:'fireballFall', x:Math.random()*VW, y:0, targetY:100+Math.random()*(VH-200), timer:0.8+i*0.02, maxTimer:0.8+i*0.02, w:i});
+            // Метеоритный дождь: больше снарядов + выжженная земля.
+            // При истечении таймера метеора (update-фильтр effects) на его цели
+            // спавнится meteorImpact — ударная волна, искры и дым
+            for (let i=0; i<30; i++) effects.push({type:'fireballFall', x:Math.random()*VW, y:0, targetY:100+Math.random()*(VH-200), timer:0.8+i*0.02, maxTimer:0.8+i*0.02, w:i, wob: Math.random()*2-1});
+            screenShake = Math.max(screenShake, 0.3);
             effects.push({type:'spellTint', color:'255,100,50', timer:0.8, maxTimer:0.8});
-            for (let i=0; i<12; i++) effects.push({type:'scorch', x:Math.random()*VW, y:Math.random()*VH, r:34+Math.random()*46, timer:5, maxTimer:5});
+            for (let i=0; i<12; i++) effects.push({type:'scorch', x:Math.random()*VW, y:Math.random()*VH, r:34+Math.random()*46, timer:5, maxTimer:5, seed:Math.random()*10});
             effects.push({type:'spellTint', color:'255,100,50', timer:0.7, maxTimer:0.7});
             enemies.forEach(e=>{ if(e.alive && !e.invisible) { e.takeDamage(dmg, 'fire'); e.applyDot(Math.round(sp.dot * (1 + waveNum * sp.dotGrowth)), sp.dotDur);
                 effects.push({type:'fireExplosion', x:e.x, y:e.y, timer:0.5, maxTimer:0.5});
@@ -2240,6 +2295,27 @@
                                 ctx.globalAlpha = ga;
                             }
                         }
+                        // заморозка: ледяная корка поверх спрайта + тающий подтёк
+                        // в последние 0.6с (корка «плывёт» вниз перед освобождением)
+                        if (e.frozen) {
+                            const icp = iceSprite(spr);
+                            if (icp) {
+                                const ga = ctx.globalAlpha;
+                                const melt = e.frozenTimer < 0.6 ? Math.max(0.25, 1 - e.frozenTimer*1.25) : 1;
+                                ctx.globalAlpha = ga * 0.9 * melt;
+                                const meltOff = e.frozenTimer < 0.6 ? (0.6 - e.frozenTimer) * 10 : 0;
+                                ctx.drawImage(icp, ex - w/2, ey - w/2 + meltOff, w, w);
+                                ctx.globalAlpha = ga;
+                                // хрустальные искорки на корке
+                                ctx.fillStyle = `rgba(240,252,255,0.9)`;
+                                [[0.34, 0.3], [0.68, 0.5], [0.5, 0.72]].forEach(([fx, fy], i) => {
+                                    const tw = 0.5 + 0.5*Math.sin((e.frozenTimer||0)*9 + i*2.1);
+                                    ctx.globalAlpha = ga * 0.85 * tw * melt;
+                                    ctx.fillRect(ex - w/2 + w*fx - 1, ey - w/2 + w*fy + meltOff, 2.4, 2.4);
+                                });
+                                ctx.globalAlpha = ga;
+                            }
+                        }
                     }
                 }
                 if (e.hp < e.maxHp) {
@@ -2522,20 +2598,100 @@
                     }
                     ctx.restore();
                 }
-                else if (ef.type==='lightningBolt') { const a = ef.timer/ef.maxTimer; ctx.strokeStyle=`rgba(255,255,100,${a})`; ctx.lineWidth=3; ctx.shadowColor='#ffaa00'; ctx.shadowBlur=15; ctx.beginPath(); ctx.moveTo(ef.x, 0); let cx=ef.x; for (let y=0;y<ef.y;y+=20) { cx+=(Math.random()-0.5)*30; ctx.lineTo(cx, y); } ctx.lineTo(ef.x, ef.y); ctx.stroke(); ctx.shadowBlur=0; }
+                else if (ef.type==='lightningBolt') {
+                    // разряд в врага: предвычисленное русло + ветви, двойной stroke
+                    // (широкий ореол + белое ядро), мерцает только альфа
+                    const a = ef.timer/ef.maxTimer;
+                    const drawPts = (pts, brs, lw, col, blur) => {
+                        ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.shadowColor = blur; ctx.shadowBlur = blur ? 12 : 0;
+                        ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+                        for (const p of pts) ctx.lineTo(p[0], p[1]);
+                        ctx.stroke();
+                        for (const b of (brs||[])) { ctx.beginPath(); ctx.moveTo(b[0][0], b[0][1]); for (const p of b) ctx.lineTo(p[0], p[1]); ctx.stroke(); }
+                        ctx.shadowBlur = 0;
+                    };
+                    drawPts(ef.pts, ef.brs, 5, `rgba(255,170,20,${a*0.45})`, '#ffaa00');
+                    drawPts(ef.pts, ef.brs, 1.6, `rgba(255,255,210,${a})`, null);
+                }
                 else if (ef.type==='frostRing') { const a = ef.timer/ef.maxTimer; const r = ef.maxRadius*(1-a); ctx.strokeStyle=`rgba(150,200,255,${a*0.7})`; ctx.lineWidth=4; ctx.beginPath(); ctx.arc(ef.x, ef.y, r, 0, 2*Math.PI); ctx.stroke(); ctx.strokeStyle=`rgba(200,230,255,${a*0.3})`; ctx.lineWidth=8; ctx.beginPath(); ctx.arc(ef.x, ef.y, r, 0, 2*Math.PI); ctx.stroke(); }
                 else if (ef.type==='fireExplosion') { const a = ef.timer/ef.maxTimer; const r = 30*(1-a+0.3); ctx.fillStyle=`rgba(255,${100+Math.random()*100},0,${a*0.6})`; ctx.beginPath(); ctx.arc(ef.x, ef.y, r, 0, 2*Math.PI); ctx.fill(); ctx.strokeStyle=`rgba(255,200,0,${a})`; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(ef.x, ef.y, r, 0, 2*Math.PI); ctx.stroke(); }
-                else if (ef.type==='lightningStrike') { const a = ef.timer/ef.maxTimer; ctx.strokeStyle=`rgba(255,255,150,${a})`; ctx.lineWidth=2; ctx.shadowColor='#ffaa00'; ctx.shadowBlur=10; ctx.beginPath(); ctx.moveTo(ef.x, 0); let cx=ef.x; for (let y=0;y<ef.y;y+=15) { cx+=(Math.random()-0.5)*25; ctx.lineTo(cx, y); } ctx.lineTo(ef.x, ef.y); ctx.stroke(); ctx.shadowBlur=0; }
-                else if (ef.type==='frostSpread') { const a = ef.timer/ef.maxTimer; const r = ef.maxRadius*(1-a); ctx.strokeStyle=`rgba(150,200,255,${a*0.4})`; ctx.lineWidth=6; ctx.beginPath(); ctx.arc(ef.x, ef.y, r, 0, 2*Math.PI); ctx.stroke(); ctx.strokeStyle=`rgba(200,230,255,${a*0.2})`; ctx.lineWidth=14; ctx.beginPath(); ctx.arc(ef.x, ef.y, r, 0, 2*Math.PI); ctx.stroke(); }
+                else if (ef.type==='lightningStrike') {
+                    // столб молнии при ударе по земле: предвычисленное русло, ядро
+                    // светлое и узкое, ореол широкий; на поздней фазе гаснет рывками
+                    const a = ef.timer/ef.maxTimer;
+                    const flick = a > 0.4 ? 1 : (0.5 + 0.5*Math.abs(Math.sin((ef.maxTimer-ef.timer)*38 + ef.x)));
+                    const drawPts = (pts, brs, lw, col, blur) => {
+                        ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.shadowColor = blur; ctx.shadowBlur = blur ? 14 : 0;
+                        ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+                        for (const p of pts) ctx.lineTo(p[0], p[1]);
+                        ctx.stroke();
+                        for (const b of (brs||[])) { ctx.beginPath(); ctx.moveTo(b[0][0], b[0][1]); for (const p of b) ctx.lineTo(p[0], p[1]); ctx.stroke(); }
+                        ctx.shadowBlur = 0;
+                    };
+                    drawPts(ef.pts, ef.brs, 6, `rgba(255,200,60,${a*0.5*flick})`, '#ffaa00');
+                    drawPts(ef.pts, ef.brs, 2, `rgba(255,255,190,${a*flick})`, null);
+                }
+                else if (ef.type==='boltImpact') {
+                    // точка попадания разряда: вспышка + 5 резких лучей в стороны
+                    const a = ef.timer/ef.maxTimer;
+                    ctx.save(); ctx.translate(ef.x, ef.y);
+                    const g = ctx.createRadialGradient(0, 0, 1, 0, 0, 26*(1.4-a));
+                    g.addColorStop(0, `rgba(255,255,220,${a*0.9})`);
+                    g.addColorStop(1, 'rgba(255,170,30,0)');
+                    ctx.fillStyle = g;
+                    ctx.beginPath(); ctx.arc(0, 0, 26*(1.4-a), 0, 2*Math.PI); ctx.fill();
+                    ctx.strokeStyle = `rgba(255,225,120,${a})`; ctx.lineWidth = 1.4;
+                    for (let i = 0; i < 5; i++) {
+                        const an = i*1.256 + 0.35, r1 = 8 + (1-a)*16;
+                        ctx.beginPath(); ctx.moveTo(Math.cos(an)*4, Math.sin(an)*4); ctx.lineTo(Math.cos(an)*r1, Math.sin(an)*r1); ctx.stroke();
+                    }
+                    ctx.restore();
+                }
+                else if (ef.type==='frostSpread') {
+                    // фронт волны стужи: два кольца + лучи-кристаллы, растущие
+                    // с фронтом (углы детерминированы seed — не дрожат между кадрами)
+                    const a = ef.timer/ef.maxTimer; const r = ef.maxRadius*(1-a);
+                    ctx.strokeStyle=`rgba(150,200,255,${a*0.4})`; ctx.lineWidth=6;
+                    ctx.beginPath(); ctx.arc(ef.x, ef.y, r, 0, 2*Math.PI); ctx.stroke();
+                    ctx.strokeStyle=`rgba(200,230,255,${a*0.2})`; ctx.lineWidth=14;
+                    ctx.beginPath(); ctx.arc(ef.x, ef.y, r, 0, 2*Math.PI); ctx.stroke();
+                    const rays = ef.rays || 14;
+                    for (let i = 0; i < rays; i++) {
+                        const an = (i/rays)*Math.PI*2 + ef.seed*0.4;
+                        const rl = r * (0.35 + 0.3*Math.abs(Math.sin(i*2.7 + ef.seed)));
+                        ctx.strokeStyle = `rgba(210,240,255,${a*0.45})`; ctx.lineWidth = 1.6;
+                        ctx.beginPath();
+                        ctx.moveTo(ef.x + Math.cos(an)*r*0.55, ef.y + Math.sin(an)*r*0.55);
+                        ctx.lineTo(ef.x + Math.cos(an)*rl, ef.y + Math.sin(an)*rl);
+                        ctx.stroke();
+                        // кристалл на конце луча
+                        const sx = ef.x + Math.cos(an)*rl, sy = ef.y + Math.sin(an)*rl;
+                        ctx.save(); ctx.translate(sx, sy); ctx.rotate(an);
+                        ctx.fillStyle = `rgba(225,245,255,${a*0.55})`;
+                        ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(0, -2.4); ctx.lineTo(-3, 0); ctx.lineTo(0, 2.4); ctx.closePath(); ctx.fill();
+                        ctx.restore();
+                    }
+                }
                 else if (ef.type==='fireballFall') {
                     const a = ef.timer/ef.maxTimer; const cy = ef.y + (ef.targetY - ef.y) * (1-a);
-                    // дымный шлейф
-                    ctx.fillStyle = `rgba(120,60,40,${a*0.35})`;
-                    ctx.beginPath(); ctx.arc(ef.x - 6, cy - 26*(1-a) - 10, 8*(1-a)+3, 0, 2*Math.PI); ctx.fill();
+                    const wob = Math.sin((ef.maxTimer-ef.timer)*9 + ef.w*2.2) * 3 * (ef.wob||0);
+                    const mx = ef.x + wob;
+                    // дымный шлейф: расширяющиеся клубы позади метеора
+                    for (let s = 1; s <= 3; s++) {
+                        ctx.fillStyle = `rgba(110,58,42,${a*0.3/s})`;
+                        ctx.beginPath(); ctx.arc(mx - wob*s*0.6, cy - (14 + 13*s)*(1-a) - 10, (5 + 3*s)*(1-a)*a + 3, 0, 2*Math.PI); ctx.fill();
+                    }
+                    // огненный хвост — капля-градиент к земле
+                    const tail = ctx.createLinearGradient(mx, cy - 34*(1-a) - 12, mx, cy);
+                    tail.addColorStop(0, 'rgba(255,60,20,0)');
+                    tail.addColorStop(1, `rgba(255,${120+Math.random()*80},20,${a*0.6})`);
+                    ctx.fillStyle = tail;
+                    ctx.beginPath(); ctx.ellipse(mx, cy - 17*(1-a) - 8, 4.5, 17*(1-a) + 6, 0, 0, 2*Math.PI); ctx.fill();
+                    // голова метеора: ядро + белая точка
                     ctx.fillStyle=`rgba(255,${100+Math.random()*100},0,${a})`; ctx.shadowColor='#ff4400'; ctx.shadowBlur=14;
-                    ctx.beginPath(); ctx.arc(ef.x, cy, 6+Math.random()*3, 0, 2*Math.PI); ctx.fill();
+                    ctx.beginPath(); ctx.arc(mx, cy, 6+Math.random()*3, 0, 2*Math.PI); ctx.fill();
                     ctx.fillStyle=`rgba(255,220,0,${a*0.7})`;
-                    ctx.beginPath(); ctx.arc(ef.x, cy, 3.5+Math.random()*2, 0, 2*Math.PI); ctx.fill();
+                    ctx.beginPath(); ctx.arc(mx, cy, 3.5+Math.random()*2, 0, 2*Math.PI); ctx.fill();
                     // удар о землю — вспышка
                     if (a < 0.18) {
                         const ia = (0.18 - a) / 0.18;
@@ -2546,28 +2702,76 @@
                     }
                     ctx.shadowBlur=0;
                 }
+                else if (ef.type==='meteorImpact') {
+                    // ударная волна падения метеора: расширяющееся кольцо,
+                    // огненная вспышка, выброс земли по дуге
+                    const a = ef.timer/ef.maxTimer, k = 1-a;
+                    const g = ctx.createRadialGradient(ef.x, ef.y, 1, ef.x, ef.y, 30*k + 8);
+                    g.addColorStop(0, `rgba(255,240,180,${a*0.85})`);
+                    g.addColorStop(0.45, `rgba(255,130,30,${a*0.5})`);
+                    g.addColorStop(1, 'rgba(120,40,0,0)');
+                    ctx.fillStyle = g;
+                    ctx.beginPath(); ctx.arc(ef.x, ef.y, 30*k + 8, 0, 2*Math.PI); ctx.fill();
+                    ctx.strokeStyle = `rgba(255,160,50,${a*0.7})`; ctx.lineWidth = 2.5;
+                    ctx.beginPath(); ctx.ellipse(ef.x, ef.y, 34*k + 4, (34*k + 4)*0.45, 0, 0, 2*Math.PI); ctx.stroke();
+                    ctx.fillStyle = `rgba(90,50,26,${a*0.6})`;
+                    for (let i = 0; i < 5; i++) {
+                        const an = -0.4 - i*0.12, rr = (12 + (i%2)*7) * k + 4;
+                        ctx.beginPath(); ctx.arc(ef.x + Math.cos(an+Math.PI)*rr*0.5, ef.y + Math.sin(an+Math.PI)*rr*0.35, 2.6*k + 0.8, 0, 2*Math.PI); ctx.fill();
+                    }
+                }
                 else if (ef.type==='iceShard') {
+                    // ледяной осколок-кристалл: ромб с гранью и бликом, вращается,
+                    // на излёте вспыхивает и тает
                     const a = Math.min(1, ef.timer/ef.maxTimer*1.6);
                     const x = ef.x + ef.vx * (ef.maxTimer - ef.timer), y = ef.y + ef.vy * (ef.maxTimer - ef.timer);
-                    ctx.save(); ctx.translate(x, y); ctx.rotate(ef.rot);
-                    ctx.strokeStyle = `rgba(190,235,255,${a})`; ctx.lineWidth = 3;
+                    ctx.save(); ctx.translate(x, y); ctx.rotate(ef.rot + ef.rotSpd*(ef.maxTimer-ef.timer));
+                    ctx.fillStyle = `rgba(150,205,245,${a*0.5})`;
+                    ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(5, -3); ctx.lineTo(0, 12); ctx.lineTo(-5, -3); ctx.closePath(); ctx.fill();
+                    ctx.strokeStyle = `rgba(205,240,255,${a})`; ctx.lineWidth = 1.6;
                     ctx.shadowColor = '#aaddff'; ctx.shadowBlur = 8;
-                    ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(12, 0); ctx.stroke();
-                    ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 1.2;
-                    ctx.beginPath(); ctx.moveTo(-12, -3); ctx.lineTo(12, -3); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(5, -3); ctx.lineTo(0, 12); ctx.lineTo(-5, -3); ctx.closePath(); ctx.stroke();
+                    ctx.shadowBlur = 0;
+                    ctx.strokeStyle = `rgba(255,255,255,${a*0.8})`; ctx.lineWidth = 1;
+                    ctx.beginPath(); ctx.moveTo(0, -11); ctx.lineTo(0, 8); ctx.stroke();
                     ctx.restore();
                 }
                 else if (ef.type==='frostPatch') {
+                    // пятно инея: эллипс + веер морозных узоров из центра
+                    // (углы детерминированы seed — узор стабилен)
                     const a = ef.timer/ef.maxTimer;
                     ctx.fillStyle = `rgba(160,215,255,${a*0.18})`;
                     ctx.beginPath(); ctx.ellipse(ef.x, ef.y, ef.r, ef.r*0.55, 0, 0, 2*Math.PI); ctx.fill();
                     ctx.strokeStyle = `rgba(220,245,255,${a*0.3})`; ctx.lineWidth = 1.5; ctx.stroke();
+                    ctx.strokeStyle = `rgba(235,250,255,${a*0.35})`; ctx.lineWidth = 1;
+                    for (let i = 0; i < 7; i++) {
+                        const an = i*0.897 + ef.seed;
+                        const rl = ef.r * (0.45 + 0.35*Math.abs(Math.sin(i*3.1 + ef.seed)));
+                        ctx.beginPath();
+                        ctx.moveTo(ef.x, ef.y);
+                        ctx.quadraticCurveTo(
+                            ef.x + Math.cos(an+0.3)*rl*0.6, ef.y + Math.sin(an)*rl*0.33 - 3,
+                            ef.x + Math.cos(an)*rl, ef.y + Math.sin(an)*rl*0.55);
+                        ctx.stroke();
+                    }
                 }
                 else if (ef.type==='scorch') {
+                    // выжженный кратер: чернота, тлеющая кайма, угли мерцают
+                    // (детерминированно по таймеру), тонкий дымок уходит вверх
                     const a = ef.timer/ef.maxTimer;
                     ctx.fillStyle = `rgba(15,8,5,${a*0.55})`;
                     ctx.beginPath(); ctx.ellipse(ef.x, ef.y, ef.r, ef.r*0.5, 0, 0, 2*Math.PI); ctx.fill();
                     ctx.strokeStyle = `rgba(255,90,20,${a*0.35})`; ctx.lineWidth = 2; ctx.stroke();
+                    for (let i = 0; i < 4; i++) {
+                        const cx = ef.x + Math.sin(i*2.4 + ef.seed)*ef.r*0.55;
+                        const cy = ef.y + Math.cos(i*1.9 + ef.seed)*ef.r*0.28;
+                        const fl = 0.5 + 0.5*Math.sin((ef.maxTimer-ef.timer)*7 + i*2.1);
+                        ctx.fillStyle = `rgba(255,${90+fl*90},20,${a*0.5*fl})`;
+                        ctx.beginPath(); ctx.arc(cx, cy, 2 + fl*1.6, 0, 2*Math.PI); ctx.fill();
+                    }
+                    ctx.fillStyle = `rgba(120,110,100,${a*0.14})`;
+                    const dy = (ef.maxTimer-ef.timer)*9;
+                    ctx.beginPath(); ctx.arc(ef.x + Math.sin((ef.maxTimer-ef.timer)*1.5 + ef.seed)*5, ef.y - ef.r*0.4 - dy, 5 + dy*0.35, 0, 2*Math.PI); ctx.fill();
                 }
                 else if (ef.type==='strikeGlow') {
                     const a = ef.timer/ef.maxTimer;
@@ -2741,7 +2945,17 @@
                 });
                 towers.forEach(t=>t.update(eDt, enemies));
                 projectiles.forEach(p=>p.update(eDt)); projectiles = projectiles.filter(p=>p.alive);
-                effects = effects.filter(e=>{ e.timer-=eDt; return e.timer>0; });
+                // истёкшие метеоры ОГНЕННОГО ДОЖДЯ оставляют след: ударная волна,
+                // сноп искр и клуб дыма на месте падения (спавн после прохода —
+                // новые эффекты не обрабатываются в этом же тике)
+                const deadFx = [];
+                effects.forEach(e=>{ e.timer-=eDt; if (e.timer<=0 && e.type==='fireballFall') deadFx.push(e); });
+                effects = effects.filter(e=> e.timer>0);
+                deadFx.forEach(ef => {
+                    effects.push({type:'meteorImpact', x:ef.x, y:ef.targetY, timer:0.35, maxTimer:0.35});
+                    for (let i=0;i<6;i++) { const a=Math.random()*Math.PI*2, s=60+Math.random()*120; particles.push({x:ef.x, y:ef.targetY, vx:Math.cos(a)*s, vy:Math.sin(a)*s*0.6-40, life:0.45+Math.random()*0.3, color:Math.random()<0.7?'#ff7700':'#ffcc33'}); }
+                    for (let i=0;i<3;i++) particles.push({x:ef.x+(Math.random()-0.5)*14, y:ef.targetY-Math.random()*8, vx:(Math.random()-0.5)*16, vy:-30-Math.random()*22, life:0.7+Math.random()*0.4, color:'rgba(90,70,62,0.55)'});
+                });
                 particles = particles.filter(p=>{ p.life-=eDt; p.x+=p.vx*eDt; p.y+=p.vy*eDt; if (p.g) p.vy += p.g*eDt; return p.life>0; });
                 if (TD_THEME.weather && TD_THEME.weather.snow) snowflakes.forEach(f => { f.x += f.vx*eDt; f.y += f.vy*eDt; if (f.y > VH+4) { f.y = -6; f.x = Math.random()*VW; } if (f.x > VW+4) f.x = -4; else if (f.x < -4) f.x = VW+4; });
                 if (particles.length > PARTICLE_CAP) particles.splice(0, particles.length - PARTICLE_CAP); // старые — под нож
@@ -2778,6 +2992,12 @@
         setHpNumbers(showHpNumbers); // тумблер цифр HP — из настроек
         // отладочный доступ к состоянию (для тестов)
         window.__TD = { get state() { return { enemies: enemies.length, alive: enemies.filter(e=>e.alive).length, queue: spawnQueue.length, clock: spawnClock, frames, waveActive, waveSpawningComplete, wave: waveNum, lives, gold, kills: stats.enemiesKilled, speed: gameSpeed, paused, gameOver, victory, decals: decals.length, pos: enemies.slice(0,5).map(e=>[e.x|0, e.y|0, e.alive?1:0]), tw: towers.map(t=>[t.col,t.row,t.type]), hpNum: showHpNumbers }; }, spawn(n, type) { for (let i=0; i<(n||10); i++) enemies.push(new Enemy(type||1, waveNum)); },
+            // визуальный чек спеллов (scripts/spell_visual_check.py): принудительный
+            // каст без маны/кд, счётчики эффектов и замороженных
+            cast(name) { mana = TD_BALANCE.mana.max; lightningCD = 0; frostCD = 0; fireRainCD = 0;
+                if (name === 'lightning') castLightning(); else if (name === 'frost') castFrost(); else if (name === 'fire') castFireRain(); },
+            fx(type) { return type ? effects.filter(e => e.type === type).length : effects.length; },
+            frozenCount() { return enemies.filter(e => e.frozen).length; },
             // хуки замера баланса (scripts/wave_run.py): стройка/апгрейд без кликов мыши
             build(col, row, type) {
                 if (!towerDefs[type]) return 'no-type';
