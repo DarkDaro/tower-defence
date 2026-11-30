@@ -397,6 +397,14 @@
             margin-bottom: 20px;
             text-shadow: 2px 2px 6px black;
         }
+        /* бейдж сборки в меню паузы: версия из ?v= game.js — проверка устаревшего кэша */
+        .build-tag {
+            font-size: 11px;
+            color: rgba(201,194,180,0.45);
+            letter-spacing: 1px;
+            margin-top: -12px;
+            margin-bottom: 12px;
+        }
         #toast {
             position: fixed;
             top: 20px;

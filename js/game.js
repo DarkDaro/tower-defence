@@ -51,6 +51,11 @@
         // Реестр карт — window.TD_MAPS (js/map.js + map_*.js), тем — window.TD_THEMES
         // (js/theme.js). Выбор в localStorage 'td_map' (кнопки в меню паузы),
         // вступает при перезагрузке страницы: карта и тема собираются один раз здесь.
+        // Сборка = ?v= в собственном <script src> (бейдж в меню паузы + консоль);
+        // если браузер отдаёт закэшированный index.html со старой ссылкой, бейдж
+        // сразу показывает, что код устарел, — не надо гадать про кэш
+        const BUILD = ((document.currentScript && document.currentScript.src.match(/v=([^&?]+)/)) || [null, 'dev'])[1];
+        console.log('Цитадель Орды — сборка', BUILD);
         const MAP_LIST = window.TD_MAPS;
         if (!MAP_LIST || !MAP_LIST.citadel) throw new Error('TD_MAPS не загружен: проверь js/map.js и порядок скриптов в index.html');
         let MAP_KEY = 'citadel';
@@ -1591,6 +1596,8 @@
         document.getElementById('pm-hpnum').onclick = () => setHpNumbers(!showHpNumbers);
         document.getElementById('hp-num-btn').onclick = () => setHpNumbers(!showHpNumbers);
         document.getElementById('pm-restart').onclick = () => resetGame();
+        // бейдж сборки в меню паузы: версия из ?v= game.js — виден, устарел ли кэш
+        document.getElementById('build-tag').textContent = 'сборка ' + BUILD;
 
         // выбор карты: кнопки строятся из реестра TD_MAPS (новые карты подхватятся сами),
         // клик — сейв выбора и перезагрузка страницы

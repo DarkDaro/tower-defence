@@ -29,10 +29,13 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Цитадель Орды">
+    <!-- HTML не кэшируем: иначе браузер при reload отдаёт старые ?v= ссылки и
+         грузит устаревший game.js (случай «тултипы пропали после фикса») -->
+    <meta http-equiv="Cache-Control" content="no-store">
     <link rel="preload" href="assets/fonts/RuslanDisplay-400-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="assets/fonts/Cormorant-600-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="css/fonts.css?v=20261128h">
-    <link rel="stylesheet" href="css/style.css?v=20261129c">
+    <link rel="stylesheet" href="css/style.css?v=20261129d">
 </head>
 <body>
 <noscript><div style="position:fixed;inset:0;background:#0a0505;color:#ffcccc;display:flex;align-items:center;justify-content:center;font-family:serif;font-size:20px;text-align:center;padding:20px;z-index:999;">Орда не поднимется без JavaScript — включи его в настройках браузера.</div></noscript>
@@ -87,6 +90,7 @@
 </div>
 <div id="pause-overlay" class="overlay" style="display: none;">
     <div class="overlay-box">
+        <div id="build-tag" class="build-tag"></div>
         <h1>ПАУЗА</h1>
         <div class="pause-settings">
             <button class="btn" id="pm-resume"><span class="ic"><svg class="sicon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M7 4l13 8-13 8z" fill="#c9c2b4"/></svg></span> Продолжить</button>
@@ -117,6 +121,6 @@
 <script src="js/map_winter.js?v=20261129b"></script>
 <script src="js/map_necro.js?v=20261129b"></script>
 <script src="js/theme.js?v=20261129d"></script>
-<script src="js/game.js?v=20261129i"></script>
+<script src="js/game.js?v=20261129j"></script>
 </body>
 </html>
