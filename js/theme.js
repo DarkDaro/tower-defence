@@ -57,6 +57,8 @@ window.TD_THEMES = {
         gateRing: '200,80,255',
         spawnPortal: '255,90,40',
         spawnPortal2: '150,30,10',
+        // изнанка клетки: эталонный набор (drawScene), пиксель-в-пиксель как до flaws
+        flaws: ['moss', 'patch', 'crack', 'pebble'],
         }
     }, // citadel
 
@@ -119,6 +121,8 @@ window.TD_THEMES = {
         gateRing: '190,225,255',
         spawnPortal: '200,230,255',
         spawnPortal2: '90,130,190',
+        // изнанка клетки: 4 слота видов (drawScene), winter — зимние «изъяны»
+        flaws: ['drift', 'crust', 'iceCrack', 'ice'],
         }
     }, // winter
 
@@ -178,6 +182,8 @@ window.TD_THEMES = {
         gateRing: '180,255,160',
         spawnPortal: '120,255,140',
         spawnPortal2: '20,90,40',
+        // изнанка клетки: 4 слота видов (drawScene), necro — болотные «изъяны»
+        flaws: ['puddle', 'bones', 'roots', 'skull'],
         }
     } // necro
 };

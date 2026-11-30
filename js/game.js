@@ -1849,23 +1849,78 @@
             for (let row=0; row<ROWS; row++) for (let col=0; col<COLS; col++) {
                 ctx.fillStyle = ((col+row)%2===0) ? TH.checker0 : TH.checker1;
                 ctx.fillRect(col*CELL, row*CELL, CELL, CELL);
-                // изнанка клетки — детерминирована координатами, мерцать не может
+                // изнанка клетки — детерминирована координатами, мерцать не может.
+                // Набор видов — на тему: TH.flaws (4 слота по порогам v ~23%/16%/12%/12%,
+                // остальное — чистая шахматка); citadel — эталонный набор мох/проплешина/
+                // трещины/камешки, winter — сугроб/наст/ледяная трещина/льдинки,
+                // necro — лужа/кости/корни/череп (DESIGN.md §8, техдолг №6)
                 const h = ((col*73856093) ^ (row*19349663)) >>> 0;
                 const v = h % 97;
                 const x0 = col*CELL, y0 = row*CELL;
-                if (v < 22) { // мох
+                const kind = v < 62 ? TH.flaws[v < 22 ? 0 : v < 38 ? 1 : v < 50 ? 2 : 3] : null;
+                if (kind === 'moss') {
                     ctx.fillStyle = TH.moss;
                     ctx.beginPath(); ctx.ellipse(x0 + (h>>3)%40 + 8, y0 + (h>>5)%40 + 8, 10 + (h>>7)%8, 6 + (h>>9)%6, (h%628)/100, 0, 2*Math.PI); ctx.fill();
-                } else if (v < 38) { // проплешина сырой земли
+                } else if (kind === 'patch') { // проплешина сырой земли
                     ctx.fillStyle = TH.patch;
                     ctx.beginPath(); ctx.ellipse(x0 + (h>>3)%40 + 8, y0 + (h>>5)%40 + 8, 12 + (h>>7)%7, 8 + (h>>9)%5, (h%628)/100, 0, 2*Math.PI); ctx.fill();
-                } else if (v < 50) { // трещины
+                } else if (kind === 'crack') { // трещины
                     ctx.strokeStyle = TH.crack; ctx.lineWidth = 1;
                     const cx = x0 + 12 + (h>>3)%32, cy = y0 + 10 + (h>>5)%32;
                     ctx.beginPath(); ctx.moveTo(cx - 10, cy - 4); ctx.lineTo(cx, cy); ctx.lineTo(cx - 2, cy + 8); ctx.moveTo(cx, cy); ctx.lineTo(cx + 11, cy + 2); ctx.stroke();
-                } else if (v < 62) { // камешки
+                } else if (kind === 'pebble') { // камешки
                     ctx.fillStyle = TH.pebble;
                     for (let k=0;k<3;k++){ const px = x0 + 6 + ((h>>(k*5))%44), py = y0 + 6 + ((h>>(k*5+2))%44); ctx.beginPath(); ctx.ellipse(px, py, 1.6, 1.1, 0, 0, 2*Math.PI); ctx.fill(); }
+                } else if (kind === 'drift') { // сугроб: два эллипса + блик наста
+                    const dx = x0 + 8 + (h>>3)%36, dy = y0 + 10 + (h>>5)%34;
+                    ctx.fillStyle = TH.moss;
+                    ctx.beginPath(); ctx.ellipse(dx, dy, 14 + (h>>7)%6, 8 + (h>>9)%4, 0, 0, 2*Math.PI); ctx.fill();
+                    ctx.beginPath(); ctx.ellipse(dx - 6, dy + 3, 8, 5, 0, 0, 2*Math.PI); ctx.fill();
+                    ctx.fillStyle = TH.pebble;
+                    ctx.beginPath(); ctx.ellipse(dx - 3, dy - 4, 7, 3.5, 0, 0, 2*Math.PI); ctx.fill();
+                } else if (kind === 'crust') { // наст: тёмный промерзающий прогал
+                    ctx.fillStyle = TH.patch;
+                    ctx.beginPath(); ctx.ellipse(x0 + 8 + (h>>3)%38, y0 + 8 + (h>>5)%38, 13 + (h>>7)%6, 9 + (h>>9)%4, (h%628)/100, 0, 2*Math.PI); ctx.fill();
+                } else if (kind === 'iceCrack') { // ледяная трещина-веер
+                    ctx.strokeStyle = TH.crack; ctx.lineWidth = 1;
+                    const cx = x0 + 14 + (h>>3)%28, cy = y0 + 12 + (h>>5)%28;
+                    ctx.beginPath();
+                    ctx.moveTo(cx, cy); ctx.lineTo(cx - 11, cy - 6);
+                    ctx.moveTo(cx, cy); ctx.lineTo(cx + 10, cy - 8);
+                    ctx.moveTo(cx, cy); ctx.lineTo(cx + 3, cy + 11);
+                    ctx.stroke();
+                } else if (kind === 'ice') { // льдинки: пара треугольников с тёмной гранью
+                    const ix = x0 + 8 + (h>>3)%36, iy = y0 + 10 + (h>>5)%36;
+                    ctx.fillStyle = TH.pebble;
+                    ctx.beginPath(); ctx.moveTo(ix, iy - 6); ctx.lineTo(ix + 4, iy); ctx.lineTo(ix - 4, iy); ctx.closePath(); ctx.fill();
+                    ctx.beginPath(); ctx.moveTo(ix + 7, iy - 3); ctx.lineTo(ix + 10, iy + 3); ctx.lineTo(ix + 4, iy + 3); ctx.closePath(); ctx.fill();
+                    ctx.fillStyle = TH.patch;
+                    ctx.beginPath(); ctx.moveTo(ix, iy - 6); ctx.lineTo(ix, iy); ctx.lineTo(ix - 4, iy); ctx.closePath(); ctx.fill();
+                } else if (kind === 'puddle') { // болотная лужа с пузырями
+                    const px0 = x0 + 8 + (h>>3)%36, py0 = y0 + 10 + (h>>5)%34;
+                    ctx.fillStyle = TH.moss;
+                    ctx.beginPath(); ctx.ellipse(px0, py0, 13 + (h>>7)%5, 8 + (h>>9)%4, 0, 0, 2*Math.PI); ctx.fill();
+                    ctx.fillStyle = TH.pebble;
+                    ctx.beginPath(); ctx.ellipse(px0 + 4, py0 - 2, 2, 1.3, 0, 0, 2*Math.PI); ctx.fill();
+                    ctx.beginPath(); ctx.ellipse(px0 - 5, py0 + 3, 1.5, 1, 0, 0, 2*Math.PI); ctx.fill();
+                } else if (kind === 'bones') { // костяная россыпь
+                    ctx.strokeStyle = TH.bone; ctx.lineWidth = 2; ctx.lineCap = 'round';
+                    const bx = x0 + 10 + (h>>3)%30, by = y0 + 10 + (h>>5)%30;
+                    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + 9, by + 4); ctx.moveTo(bx + 3, by + 8); ctx.lineTo(bx + 10, by + 10); ctx.stroke();
+                    ctx.fillStyle = TH.bone2;
+                    ctx.beginPath(); ctx.arc(bx, by, 1.8, 0, 2*Math.PI); ctx.fill();
+                    ctx.beginPath(); ctx.arc(bx + 10, by + 10, 1.8, 0, 2*Math.PI); ctx.fill();
+                } else if (kind === 'roots') { // гнилые корни
+                    ctx.strokeStyle = TH.crack; ctx.lineWidth = 1.2;
+                    const rx = x0 + 12 + (h>>3)%28, ry = y0 + 12 + (h>>5)%28;
+                    ctx.beginPath(); ctx.moveTo(rx - 8, ry - 5); ctx.quadraticCurveTo(rx, ry - 2, rx + 3, ry + 6); ctx.moveTo(rx + 3, ry + 6); ctx.quadraticCurveTo(rx + 8, ry + 10, rx + 12, ry + 9); ctx.stroke();
+                } else if (kind === 'skull') { // череп-стела
+                    const sx0 = x0 + 12 + (h>>3)%30, sy0 = y0 + 12 + (h>>5)%30;
+                    ctx.fillStyle = TH.bone2;
+                    ctx.beginPath(); ctx.arc(sx0, sy0, 3.2, 0, 2*Math.PI); ctx.fill();
+                    ctx.fillStyle = TH.boneEye;
+                    ctx.beginPath(); ctx.arc(sx0 - 1.2, sy0 - 0.5, 0.9, 0, 2*Math.PI); ctx.fill();
+                    ctx.beginPath(); ctx.arc(sx0 + 1.2, sy0 - 0.5, 0.9, 0, 2*Math.PI); ctx.fill();
                 }
             }
             decorations.forEach(d => {
