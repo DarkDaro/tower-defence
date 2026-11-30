@@ -737,16 +737,20 @@
                 } else {
                     tooltip = `Урон: ${d.damage[0]} | CD: ${d.cooldown[0]}с | DPS: ${dps}<br>${d.desc}`;
                 }
-                btn.innerHTML = `<img class="btn-sprite" src="assets/sprites/towers/${TOWER_FILES[key]}.png" alt=""> <span class="tname">${d.name}</span> (${d.cost}<span class="ic ic-gold"><svg class="sicon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="8" fill="#ffcf7a" stroke="#9a6a10" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="none" stroke="#9a6a10" stroke-width="1.5"/><path d="M12 9v6" stroke="#9a6a10" stroke-width="1.5"/></svg></span>)<div class="tower-tooltip">${tooltip}</div>`;
+                btn.innerHTML = `<img class="btn-sprite" src="assets/sprites/towers/${TOWER_FILES[key]}.png" alt=""> <span class="tname">${d.name}</span> (${d.cost}<span class="ic ic-gold"><svg class="sicon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="8" fill="#ffcf7a" stroke="#9a6a10" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="none" stroke="#9a6a10" stroke-width="1.5"/><path d="M12 9v6" stroke="#9a6a10" stroke-width="1.5"/></svg></span>)<div class="tower-tooltip" data-type="${key}">${tooltip}</div>`;
                 const btnImg = btn.querySelector('img.btn-sprite');
                 btnImg.addEventListener('error', () => { btnImg.src = towerSprites[key].toDataURL(); }, { once: true });
                 // тултип fixed: живёт в body (чистый containing block — внутри
                 // кнопки его «резал» overflow:hidden shine-эффекта, а fixed от
                 // предков вёл себя непредсказуемо). Позиция — центр кнопки, над ней.
+                // После выноса в body ищем свой тултип по data-type (btn.querySelector
+                // больше не находит его — из-за этого тултип «умирал» после первого
+                // наведения на кнопку), и гасим чужие .show — иначе при переходе
+                // мыши между кнопками оставались висеть два тултипа.
                 btn.addEventListener('mouseenter', () => {
-                    const tt = btn.querySelector('.tower-tooltip');
-                    if (!tt) return;
-                    document.body.appendChild(tt); // выносим из кнопки: hover-селектор CSS больше не сработает — показ классом
+                    let tt = document.body.querySelector(`.tower-tooltip[data-type="${key}"]`);
+                    if (!tt) { tt = btn.querySelector('.tower-tooltip'); if (!tt) return; document.body.appendChild(tt); }
+                    document.body.querySelectorAll('.tower-tooltip.show').forEach(x => x.classList.remove('show'));
                     tt.classList.add('show');
                     const r = btn.getBoundingClientRect();
                     tt.style.left = `${r.left + r.width/2}px`;
@@ -757,7 +761,7 @@
                     else if (tr.right > window.innerWidth - 8) tt.style.left = `${parseFloat(tt.style.left) - (tr.right - window.innerWidth + 8)}px`;
                 });
                 btn.addEventListener('mouseleave', () => {
-                    const tt = document.body.querySelector(`.tower-tooltip.show`);
+                    const tt = document.body.querySelector(`.tower-tooltip[data-type="${key}"].show`);
                     if (tt) tt.classList.remove('show');
                 });
                 btn.addEventListener('click', () => {
@@ -1410,11 +1414,28 @@
         initSpellBtn('frost-btn', 'Ледяной шторм — ' + spF.dmg + ' урона, заморозка ' + spF.freeze + 'с, замедление ' + Math.round((1-spF.slowFactor)*100) + '% на ' + spF.slowDur + 'с. ' + spF.mana + ' маны, КД ' + spF.cd + 'с');
         initSpellBtn('fire-rain-btn', 'Огненный дождь — ' + spR.dmg + ' урона и горение, усиливается с волной. ' + spR.mana + ' маны, КД ' + spR.cd + 'с');
 
-        // Всплывающий тултип способностей
+        // Всплывающий тултип способностей: текст пересобирается при КАЖДОМ показе —
+        // урон и длительности эффектов показываются для текущей волны (урон спеллов
+        // и горение растут с waveNum, формулы — те же, что в castLightning/castFrost/
+        // castFireRain), а не статичное описание из initSpellBtn
         const spellTip = document.getElementById('spell-tip');
+        const spellTipText = {
+            'lightning-btn': () => { const s = TD_BALANCE.spells.lightning, g = TD_BALANCE.spellDmgGrowth;
+                return 'Гнев небес — урон ' + Math.floor(s.dmg * (1 + waveNum * g)) +
+                    ' всем врагам (растёт +' + Math.round(g*100) + '% за волну). Мгновенный залп. ' +
+                    s.mana + ' маны, КД ' + s.cd + 'с'; },
+            'frost-btn': () => { const s = TD_BALANCE.spells.frost, g = TD_BALANCE.spellDmgGrowth;
+                return 'Ледяной шторм — урон ' + Math.floor(s.dmg * (1 + waveNum * g)) +
+                    ', заморозка ' + s.freeze + 'с, замедление ' + Math.round((1-s.slowFactor)*100) + '% на ' + s.slowDur + 'с. ' +
+                    s.mana + ' маны, КД ' + s.cd + 'с'; },
+            'fire-rain-btn': () => { const s = TD_BALANCE.spells.fireRain, g = TD_BALANCE.spellDmgGrowth;
+                return 'Огненный дождь — урон ' + Math.floor(s.dmg * (1 + waveNum * g)) +
+                    ', горение ' + Math.round(s.dot * (1 + waveNum * s.dotGrowth)) + ' в течение ' + s.dotDur + 'с (усиливается с волной). ' +
+                    s.mana + ' маны, КД ' + s.cd + 'с'; },
+        };
         function showSpellTip(el) {
             const names = { 'lightning-btn': 'Молния', 'frost-btn': 'Ледяной шторм', 'fire-rain-btn': 'Огненный дождь' };
-            spellTip.innerHTML = '<span class="tip-title">' + (names[el.id] || '') + '</span>' + el.dataset.tip;
+            spellTip.innerHTML = '<span class="tip-title">' + (names[el.id] || '') + '</span>' + (spellTipText[el.id] ? spellTipText[el.id]() : el.dataset.tip);
             spellTip.style.display = 'block';
             const r = el.getBoundingClientRect();
             let x = r.left + r.width/2, y = r.bottom + 10;
