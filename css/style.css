@@ -708,6 +708,25 @@ canvas, .btn, .tower-btn, #volume-slider { touch-action: manipulation; }
    Мультиборд — вне клипа: в портрет-потоке идёт под полем, а не поверх него. */
 .canvas-clip { position: relative; }
 .canvas-clip.panzoom { overflow: hidden; touch-action: none; }
+/* зум-контролы поля: только тач (display:flex вешает game.js при isCoarse).
+   46px — тач-мишень, полупрозрачный фон не съедает обзор поля */
+.zoom-controls {
+    display: none;
+    position: absolute;
+    right: 10px; bottom: 12px;
+    flex-direction: column; gap: 8px;
+    z-index: 15;
+}
+.zoom-controls button {
+    width: 46px; height: 46px;
+    border-radius: 50%;
+    background: rgba(10,5,5,0.62);
+    border: 1.5px solid rgba(255,207,122,0.5);
+    padding: 9px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+}
+.zoom-controls button:active { background: rgba(40,22,10,0.8); }
+.zoom-controls button svg { width: 100%; height: 100%; display: block; }
 .canvas-clip.panzoom canvas {
     position: absolute; left: 0; top: 0;
     transform: translate(0, 0); will-change: transform; touch-action: none;

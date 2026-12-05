@@ -35,7 +35,7 @@
     <link rel="preload" href="assets/fonts/RuslanDisplay-400-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="assets/fonts/Cormorant-600-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="css/fonts.css?v=20261128h">
-    <link rel="stylesheet" href="css/style.css?v=20261129e">
+    <link rel="stylesheet" href="css/style.css?v=20261129f">
 </head>
 <body>
 <noscript><div style="position:fixed;inset:0;background:#0a0505;color:#ffcccc;display:flex;align-items:center;justify-content:center;font-family:serif;font-size:20px;text-align:center;padding:20px;z-index:999;">Орда не поднимется без JavaScript — включи его в настройках браузера.</div></noscript>
@@ -66,7 +66,15 @@
     <div class="canvas-container">
         <!-- canvas-clip — окно панорамы на телефонах (зум/панорама двигают канву
              внутри клипа); мультиборд вне клипа: в портрет-потоке идёт под полем -->
-        <div class="canvas-clip"><canvas id="game-canvas" width="1792" height="1008">Поле Орды: ваш браузер не поддерживает canvas.</canvas></div>
+        <div class="canvas-clip"><canvas id="game-canvas" width="1792" height="1008">Поле Орды: ваш браузер не поддерживает canvas.</canvas>
+            <!-- зум на тач-устройствах: +/− шаг ×1.3 вокруг центра, ⌂ — вся карта в окне;
+                 показывается только на телефонах/планшетах (isCoarse) -->
+            <div id="zoom-controls" class="zoom-controls">
+                <button id="zoom-in" aria-label="Приблизить"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 5.5v13M5.5 12h13" stroke="#ffcf7a" stroke-width="2.6" stroke-linecap="round"/></svg></button>
+                <button id="zoom-out" aria-label="Отдалить"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M5.5 12h13" stroke="#ffcf7a" stroke-width="2.6" stroke-linecap="round"/></svg></button>
+                <button id="zoom-fit" aria-label="Вся карта"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="6" width="16" height="12" rx="1.5" fill="none" stroke="#ffcf7a" stroke-width="2"/><rect x="10" y="10.5" width="4" height="3" rx="0.8" fill="#ffcf7a"/></svg></button>
+            </div>
+        </div>
         <div id="multiboard">
             <h3><label class="mb-toggle"><input type="checkbox" id="mb-check" checked> Убито врагов</label></h3>
             <div id="kill-list"></div>
@@ -114,13 +122,13 @@
     </div>
 </div>
 
-<script src="js/config.js?v=20261129b"></script>
+<script src="js/config.js?v=20261129c"></script>
 <script src="js/audio.js?v=20261129b"></script>
 <script src="js/balance.js?v=20261129b"></script>
 <script src="js/map.js?v=20261129b"></script>
 <script src="js/map_winter.js?v=20261129b"></script>
 <script src="js/map_necro.js?v=20261129b"></script>
 <script src="js/theme.js?v=20261129d"></script>
-<script src="js/game.js?v=20261129k"></script>
+<script src="js/game.js?v=20261129l"></script>
 </body>
 </html>

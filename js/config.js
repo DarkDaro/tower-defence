@@ -23,7 +23,11 @@ window.TD_CONFIG = {
         cell: 56, cols: 32, rows: 18,
         dprCap: 3, dprCapTouch: 2.5, bufferCap: 4200,
         minScale: 0.12, windowMargin: 24,
-        portraitPx: 700, coverRatio: 1.6, zoomMax: 3, zoomMin: 0.6
+        portraitPx: 700, coverRatio: 1.6, zoomMax: 3, zoomMin: 0.35,
+        // шаг кнопок зума на поле (+/−): ×1.3 за тап; ⌂ — вся карта в окне.
+        // zoomMin 0.35 вместо 0.6: на телефоне карта целиком не влезала даже
+        // на минимуме (портрет Realme: 0.6 давал канву 595px в окне 405px)
+        zoomStep: 1.3
     },
 
     // ---------- СПРАЙТЫ ----------

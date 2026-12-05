@@ -94,6 +94,15 @@
         const narrowPortraitQuery = window.matchMedia(`(orientation: portrait) and (max-width: ${CFG.view.portraitPx}px)`);
         let zoom = 1, panX = 0, panY = 0, baseScale = 0.2, panZoom = false;
         let viewKey = null; // «форма окна+режим» последней центровки панорамы (resize)
+        // сохранённый масштаб (кнопки зума/щипок): применяется при первом resize,
+        // панорама не сохраняется — новая сессия начинается с центрированной карты,
+        // и после смены карты зум остаётся тем, к которому игрок привык
+        try {
+            if (isCoarse) {
+                const sv = JSON.parse(localStorage.getItem('td_view') || 'null');
+                if (sv && Number.isFinite(sv.z)) zoom = Math.min(CFG.view.zoomMax, Math.max(CFG.view.zoomMin, sv.z));
+            }
+        } catch (e) {}
         const activePointers = new Map();
         let dragBase = null, pinchBase = null, viewMoved = false, sharpTimer = null, suppressClickUntil = 0;
 
@@ -279,12 +288,26 @@
             } else {
                 viewKey = '';
             }
+            // зум-кнопки не должны прятаться под нижней панелью: в иммерсиве
+            // панель fixed поверх клипа (inset:0) — поднимаем над ней; в
+            // портрет-потоке панели в потоке и поле не перекрывают — у низа
+            {
+                const zc = document.getElementById('zoom-controls');
+                if (zc && isCoarse) {
+                    const botEl = document.getElementById('bottom-bar');
+                    if (botEl) {
+                        const cr = canvasBox.getBoundingClientRect(), br = botEl.getBoundingClientRect();
+                        zc.style.bottom = (br.top < cr.bottom) ? `${Math.round(cr.bottom - br.top) + 12}px` : '12px';
+                    }
+                }
+            }
         }
         // щипок/панорама: pointer-события, два пальца — зум вокруг середины,
         // один палец — панорама (работает, только когда канва больше окна)
         function gestureSharp() {
             if (sharpTimer) clearTimeout(sharpTimer);
-            sharpTimer = setTimeout(() => { sharpTimer = null; resize(); }, 150); // резкий буфер после жеста
+            // после щипка сохраняем масштаб — восстановится при следующей загрузке
+            sharpTimer = setTimeout(() => { sharpTimer = null; saveView(); resize(); }, 150); // резкий буфер после жеста
         }
         function onPointerDown(e) {
             if (!panZoom) return;
@@ -345,6 +368,47 @@
             canvas.addEventListener('pointermove', onPointerMove);
             canvas.addEventListener('pointerup', onPointerUp);
             canvas.addEventListener('pointercancel', onPointerUp);
+        }
+        // ---------- ЗУМ НА КНОПКАХ (+/−/⌂) — настройка масштаба без щипка ----------
+        // Кнопки живут на поле (правый нижний угол), тапают пальцем; масштаб
+        // меняется вокруг центра окна и сохраняется в localStorage (td_view).
+        function saveView() {
+            try { localStorage.setItem('td_view', JSON.stringify({ z: zoom })); } catch (e) {}
+        }
+        function zoomAt(cx, cy, factor) {
+            if (!panZoom) return;
+            const z0 = zoom;
+            zoom = Math.min(CFG.view.zoomMax, Math.max(CFG.view.zoomMin, z0 * factor));
+            if (zoom === z0) return;
+            const cr = canvas.getBoundingClientRect();
+            const ox = cr.left - panX, oy = cr.top - panY;
+            const k = zoom / z0;
+            panX = cx - ox - (cx - ox) * k;
+            panY = cy - oy - (cy - oy) * k;
+            layoutCanvas();
+            viewMoved = true;
+            saveView();
+        }
+        function fitView() {
+            // ⌂: вся карта в окне — zoom из «contain» масштаба канвы
+            if (!panZoom) return;
+            const cw = canvasBox.clientWidth, ch = canvasBox.clientHeight;
+            const eff = Math.max(0.01, Math.min(cw / VW, ch / VH));
+            zoom = Math.min(CFG.view.zoomMax, Math.max(CFG.view.zoomMin, eff / baseScale));
+            layoutCanvas();
+            viewMoved = false;
+            saveView();
+        }
+        if (isCoarse) {
+            const zc = document.getElementById('zoom-controls');
+            if (zc) {
+                zc.style.display = 'flex';
+                const step = CFG.view.zoomStep || 1.3;
+                const tap = (el, fn) => { if (el) el.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); fn(); }); };
+                tap(document.getElementById('zoom-in'),  () => zoomAt(window.innerWidth / 2, window.innerHeight / 2, step));
+                tap(document.getElementById('zoom-out'), () => zoomAt(window.innerWidth / 2, window.innerHeight / 2, 1 / step));
+                tap(document.getElementById('zoom-fit'), () => fitView());
+            }
         }
         window.addEventListener('resize', resize);
         window.addEventListener('orientationchange', resize); // поворот телефона: resize срабатывает не всегда
@@ -2998,6 +3062,7 @@
                 if (name === 'lightning') castLightning(); else if (name === 'frost') castFrost(); else if (name === 'fire') castFireRain(); },
             fx(type) { return type ? effects.filter(e => e.type === type).length : effects.length; },
             frozenCount() { return enemies.filter(e => e.frozen).length; },
+            zoomState() { return { zoom, panX: Math.round(panX), panY: Math.round(panY), panZoom }; },
             // хуки замера баланса (scripts/wave_run.py): стройка/апгрейд без кликов мыши
             build(col, row, type) {
                 if (!towerDefs[type]) return 'no-type';
