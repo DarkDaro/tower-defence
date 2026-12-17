@@ -27,6 +27,8 @@ node_modules/
 package-lock.json
 
 # --- Архивы (в git им нечего делать) ---
+Archive/
+dev/
 *.rar
 *.zip
 *.7z
