@@ -841,6 +841,9 @@ body.portrait-flow .info-panel { max-width: 100%; justify-content: center; }
 body.portrait-flow .stats { flex-wrap: wrap; justify-content: center; gap: 4px; }
 body.portrait-flow #top-bar .stat { padding: 1px 6px; }
 body.portrait-flow #mana-bar-bg { width: 90px; }
+/* тач-режимы: заголовок-тумблер мультиборда — цель ≥32px вместо ~22px */
+body.portrait-flow #multiboard h3, body.immersive #multiboard h3 { padding: 8px 0; }
+body.portrait-flow #multiboard .mb-toggle input, body.immersive #multiboard .mb-toggle input { width: 16px; height: 16px; }
 body.portrait-flow #selected-info { min-width: 0; }
 
 /* --- Узкие экраны: оверлеи не распирают страницу --- */
