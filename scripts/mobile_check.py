@@ -47,6 +47,16 @@ def free_port(p):
         except OSError:
             return False
 
+def wait_server(port, timeout=8.0):
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=0.3):
+                return True
+        except OSError:
+            time.sleep(0.1)
+    return False
+
 def main():
     from playwright.sync_api import sync_playwright
 
@@ -57,7 +67,8 @@ def main():
         cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     failures = []
     try:
-        time.sleep(0.7)
+        if not wait_server(PORT):
+            print("Сервер не поднялся"); return 1
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
 
@@ -204,7 +215,9 @@ def main():
             if abs(ph2 - ph) > 2:
                 failures.append(f"B: контейнер распёрло зумом ({ph} → {ph2})")
 
-            # щипок наружу: обзор всей карты — канва сжимается ровно до zoomMin=0.6
+            # щипок наружу: обзор всей карты — канва сжимается ровно до zoomMin из конфига
+            # (порог уже менялся 0.6 → 0.35; брать из TD_CONFIG, чтобы тест не отставал)
+            zmin = g2("TD_CONFIG.view.zoomMin")
             ptr2("pointerdown", 11, 60, 400); ptr2("pointerdown", 12, 300, 400)
             for i in range(1, 6):
                 ptr2("pointermove", 11, 60 + i * 10, 400)
@@ -212,8 +225,8 @@ def main():
             ptr2("pointerup", 11, 110, 400); ptr2("pointerup", 12, 80, 400)
             page2.wait_for_timeout(300)
             rw4 = g2("document.getElementById('game-canvas').getBoundingClientRect().width")
-            if abs(rw4 - rw2 * 0.6) > rw2 * 0.06:
-                failures.append(f"B: обзорный щипок не дал zoomMin ({rw4:.0f}, ждали ~{rw2 * 0.6:.0f})")
+            if abs(rw4 - rw2 * zmin) > rw2 * 0.06:
+                failures.append(f"B: обзорный щипок не дал zoomMin ({rw4:.0f}, ждали ~{rw2 * zmin:.0f})")
 
             # мультиборд разворачивается по заголовку, клик пересчитывает высоту поля
             ph3 = g2("document.getElementById('game-canvas').parentElement.clientHeight")
