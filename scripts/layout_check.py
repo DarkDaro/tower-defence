@@ -186,8 +186,8 @@ def main():
                     fail(f"кнопок карт {m['mapCount']}, ждали 3")
                 if p["ovScrollH"] + 1 < p["ovClientH"] or p["ovScrollW"] > w + 1:
                     fail(f"меню паузы не влезает по ширине: scrollW {p['ovScrollW']} > {w}")
-                if p["ovScrollH"] + 1 < p["box"]["bottom"] and p["box"]["y"] >= 0:
-                    fail(f"меню паузы обрезано без скролла: бокс до {p['box']['bottom']} при scrollH {p['ovScrollH']}")
+                if p["box"]["y"] < -1 or p["box"]["bottom"] > h + 1:
+                    fail(f"меню паузы выше/ниже экрана: {p['box']['y']}..{p['box']['bottom']} при высоте {h}")
                 if not p["btnVisible"]:
                     fail("кнопка «Продолжить» недоступна после прокрутки меню")
                 if errors:

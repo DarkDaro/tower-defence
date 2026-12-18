@@ -793,6 +793,19 @@ body.immersive .canvas-container .canvas-clip { position: absolute; inset: 0; }
     #bottom-bar { padding: 3px 10px; }
     .tower-btn { min-height: 36px; padding: 3px 5px; }
 }
+/* --- Ландшафт телефона: меню паузы в две колонки ---
+   Бокс паузы в один столбец — 533px при экране 412px: нижние кнопки
+   («Заново», выбор карты) уезжали под скролл. Сетка 2×N и компактные
+   отступы укладывают всё меню в высоту экрана (кнопки остаются ≥30px). */
+@media (orientation: landscape) and (max-height: 500px) {
+    #pause-overlay .overlay-box { padding: 12px 22px; }
+    #pause-overlay .overlay-box h1 { font-size: 30px; margin-bottom: 6px; }
+    #pause-overlay .build-tag { margin: 0 0 6px; }
+    #pause-overlay .pause-settings { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; min-width: 0; width: min(520px, calc(100vw - 64px)); }
+    #pause-overlay .pause-settings .btn { padding: 4px 10px; font-size: 12px; min-height: 30px; }
+    #pause-overlay .pause-settings .map-row { grid-column: 1 / -1; justify-content: center; min-height: 28px; }
+    #pause-overlay .pause-hint { margin-top: 6px; font-size: 10px; }
+}
 /* --- Портрет-поток телефона: панели в поток, не поверх канвы ---
    Поле 1792x1008 в портрете ужмается до ~370x210 — перекрывающие панели
    съедали его целиком и наезжали друг на друга. Колонка: панель, поле,
