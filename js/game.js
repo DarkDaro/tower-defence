@@ -106,11 +106,30 @@
         const activePointers = new Map();
         let dragBase = null, pinchBase = null, viewMoved = false, sharpTimer = null, suppressClickUntil = 0;
 
+        // иммерсив: верхняя/нижняя панели лежат ПОВЕРХ клипа — сколько его высоты
+        // они закрывают. Карта меньше клипа (⌂/сильное отдаление) центруется в
+        // видимой полосе между панелями, а не под ними.
+        function immersivePads() {
+            if (!document.body.classList.contains('immersive')) return { top: 0, bottom: 0 };
+            const topEl = document.getElementById('top-bar'), botEl = document.getElementById('bottom-bar');
+            if (!topEl || !botEl) return { top: 0, bottom: 0 };
+            const cr = canvasBox.getBoundingClientRect(), tr = topEl.getBoundingClientRect(), br = botEl.getBoundingClientRect();
+            return {
+                top: Math.max(0, Math.round(tr.bottom - cr.top)) + 4,
+                bottom: Math.max(0, Math.round(cr.bottom - br.top)) + 4
+            };
+        }
         function clampPan() {
             const cw = canvasBox.clientWidth, ch = canvasBox.clientHeight;
             const w = parseFloat(canvas.style.width) || 0, h = parseFloat(canvas.style.height) || 0;
             panX = (w <= cw) ? (cw - w) / 2 : Math.min(0, Math.max(cw - w, panX));
-            panY = (h <= ch) ? (ch - h) / 2 : Math.min(0, Math.max(ch - h, panY));
+            if (h <= ch) {
+                const pad = immersivePads();
+                const band = Math.max(0, ch - pad.top - pad.bottom);
+                panY = pad.top + (band - h) / 2;
+            } else {
+                panY = Math.min(0, Math.max(ch - h, panY));
+            }
             canvas.style.transform = `translate(${panX}px, ${panY}px)`;
         }
         function layoutCanvas() {
@@ -291,9 +310,9 @@
                 if (key !== viewKey) {
                     viewKey = key;
                     const w = Math.round(VW * eff), h = Math.round(VH * eff);
-                    panX = Math.min(0, Math.max(bw - w, (bw - w) / 2));
-                    panY = Math.min(0, Math.max(bh - h, (bh - h) / 2));
-                    canvas.style.transform = `translate(${panX}px, ${panY}px)`;
+                    panX = (bw - w) / 2;
+                    panY = (bh - h) / 2;
+                    clampPan(); // центр окна; если карта меньше клипа — центр видимой полосы между панелями
                 }
             } else {
                 viewKey = '';
@@ -400,9 +419,12 @@
             saveView();
         }
         function fitView() {
-            // ⌂: вся карта в окне — zoom из «contain» масштаба канвы
+            // ⌂: вся карта в окне — zoom из «contain» масштаба канвы; в иммерсиве
+            // панели поверх поля, поэтому вписываем в видимую полосу между ними
             if (!panZoom) return;
-            const cw = canvasBox.clientWidth, ch = canvasBox.clientHeight;
+            const cw = canvasBox.clientWidth, ch0 = canvasBox.clientHeight;
+            const pad = immersivePads();
+            const ch = Math.max(60, ch0 - pad.top - pad.bottom);
             const eff = Math.max(0.01, Math.min(cw / VW, ch / VH));
             zoom = Math.min(CFG.view.zoomMax, Math.max(CFG.view.zoomMin, eff / baseScale));
             layoutCanvas();

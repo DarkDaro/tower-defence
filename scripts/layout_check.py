@@ -170,6 +170,16 @@ def main():
                     c = m["canvas"]
                     if c["w"] < clip["w"] - 1 or c["h"] < clip["h"] - 1:
                         fail(f"канва не покрывает клип: {c['w']}x{c['h']} vs {clip['w']}x{clip['h']}")
+                # иммерсив: ⌂ вписывает карту в видимую полосу между панелями, а не под них
+                if want_mode == "immersive":
+                    page.click("#zoom-fit")
+                    page.wait_for_timeout(200)
+                    f = page.evaluate(MEASURE)
+                    c2 = f["canvas"]
+                    if c2["y"] < f["top"]["bottom"] - 1 or c2["bottom"] > f["bottom"]["y"] + 1:
+                        fail(f"⌂-fit прячет карту под панелями: поле {c2['y']}..{c2['bottom']}, видно {f['top']['bottom']}..{f['bottom']['y']}")
+                    if c2["w"] > f["clip"]["w"] + 1 or c2["h"] > f["clip"]["h"] + 1:
+                        fail(f"⌂-fit не вписал карту в клип: {c2['w']}x{c2['h']} vs {f['clip']['w']}x{f['clip']['h']}")
                 # буфер канвы: чёткость по dpr с капом и предел 4K-памяти
                 if m["buf"] and m["canvas"]:
                     cap = 2.5 if touch else 3
