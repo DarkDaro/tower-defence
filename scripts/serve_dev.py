@@ -15,7 +15,12 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
         self.send_header('Cache-Control', 'no-cache, no-store, must-revalidate')
         super().end_headers()
 
+class DevServer(http.server.ThreadingHTTPServer):
+    # дефолтная очередь listen (5) не держит залп из ~35 спрайтов при загрузке
+    # страницы: часть запросов получает ECONNREFUSED. Запас — 128 слотов.
+    request_queue_size = 128
+    daemon_threads = True
+
 if __name__ == '__main__':
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
-    http.server.ThreadingHTTPServer(
-        ('127.0.0.1', port), NoCacheHandler).serve_forever()
+    DevServer(('127.0.0.1', port), NoCacheHandler).serve_forever()
