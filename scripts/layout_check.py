@@ -30,6 +30,7 @@ CASES = [
     ("desktop-1366x768", 1366, 768, 1, False, False, "desktop"),
     ("desktop-1280x720", 1280, 720, 1, False, False, "desktop"),
     ("desktop-1024x768", 1024, 768, 1, False, False, "desktop"),
+    ("desktop-360x740", 360, 740, 1, False, False, "portrait-flow"),
     ("mobile-360x640", 360, 640, 2, True, True, "portrait-flow"),
     ("mobile-390x844", 390, 844, 3, True, True, "portrait-flow"),
     ("mobile-405x900", 405, 900, 2.5, True, True, "portrait-flow"),

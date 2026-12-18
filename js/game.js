@@ -164,7 +164,7 @@
             } else {
                 wrap.style.marginLeft = ''; wrap.style.marginRight = ''; // центрирование как раньше
             }
-            if (!panZoom) {
+            if (!panZoom && !portraitFlow) {
                 canvasBox.style.width = ''; canvasBox.style.height = ''; // режимы меняются: портретные размеры клипа не должны жить на десктопе
                 // десктоп: поле целиком МЕЖДУ панелями — ни один путь не прячется.
                 // Раньше канва масштабировалась почти на всё окно, а полупрозрачные
@@ -214,9 +214,19 @@
                 // портрете) даём полю до 66% высоты окна — иначе колонка снова
                 // расходится с полем-полосой и вокруг пусто
                 const fieldCap = Math.max(560, Math.round(window.innerHeight * 0.66));
-                canvasBox.style.height = `${Math.round(Math.max(240, Math.min(window.innerHeight - chrome - 56, fieldCap)))}px`;
-                const cw = canvasBox.clientWidth, ch = canvasBox.clientHeight;
-                baseScale = Math.max(CFG.view.minScale, Math.max(cw / VW, ch / VH));
+                const availH = Math.round(Math.max(240, Math.min(window.innerHeight - chrome - 56, fieldCap)));
+                const cw = canvasBox.clientWidth;
+                if (isCoarse) {
+                    canvasBox.style.height = `${availH}px`;
+                    baseScale = Math.max(CFG.view.minScale, Math.max(cw / VW, availH / VH));
+                } else {
+                    // узкое портретное окно десктопа (≤portraitPx): панорамы нет,
+                    // поэтому поле вписываем целиком по ширине, а высоту клипа
+                    // подгоняем под канву — иначе она торчит из клипа или
+                    // колонка панелей вылезает за нижний край окна.
+                    baseScale = Math.max(CFG.view.minScale, Math.min(cw / VW, availH / VH));
+                    canvasBox.style.height = `${Math.round(VH * baseScale)}px`;
+                }
             } else {
                 // иммерсивный: клип растянут на весь контейнер — меряем его.
                 // инлайн-размеры из портрета снимаем: clip спозиционирован inset:0,
